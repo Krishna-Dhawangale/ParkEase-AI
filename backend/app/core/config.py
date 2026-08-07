@@ -14,11 +14,7 @@ class Settings(BaseSettings):
     # Database & Redis
     DATABASE_URL: str = os.getenv(
         "DATABASE_URL", 
-<<<<<<< HEAD
         "postgresql+asyncpg://postgres:ParkEaseAI@localhost:5432/parkease_ai"
-=======
-        "postgresql+asyncpg://postgres:Girish%40123@localhost:5432/parkease_db"
->>>>>>> d63686c104185579b973a7d90ddb2651c3425076
     )
     REDIS_URL: str = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 

@@ -4,14 +4,9 @@ from contextlib import asynccontextmanager
 import logging
 
 from app.core.config import settings
-<<<<<<< HEAD
-from app.core.database import engine, Base
-from app.api.v1.endpoints import auth, facilities, ws, tenants, users
-=======
 from app.core.database import engine, Base, AsyncSessionLocal
-from app.api.v1.endpoints import auth, facilities, ws, bookings, slots
+from app.api.v1.endpoints import auth, facilities, ws, tenants, users, bookings, slots
 from app.repositories.booking_repository import BookingRepository
->>>>>>> d63686c104185579b973a7d90ddb2651c3425076
 
 logging.basicConfig(
     level=logging.INFO,
@@ -68,13 +63,10 @@ app.add_middleware(
 # Include Routers
 app.include_router(auth.router, prefix=f"{settings.API_V1_STR}/auth", tags=["Authentication"])
 app.include_router(facilities.router, prefix=f"{settings.API_V1_STR}/facilities", tags=["Facilities"])
-<<<<<<< HEAD
 app.include_router(tenants.router, prefix=f"{settings.API_V1_STR}/tenants", tags=["Tenants"])
 app.include_router(users.router, prefix=f"{settings.API_V1_STR}/users", tags=["Users"])
-=======
 app.include_router(bookings.router, prefix=f"{settings.API_V1_STR}/bookings", tags=["Bookings"])
 app.include_router(slots.router, prefix=f"{settings.API_V1_STR}/slots", tags=["Slots"])
->>>>>>> d63686c104185579b973a7d90ddb2651c3425076
 app.include_router(ws.router, tags=["WebSockets"])
 
 @app.get("/health", tags=["Health Check"])
