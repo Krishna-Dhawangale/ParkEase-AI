@@ -51,3 +51,10 @@ docker-compose*.yml
 Dockerfile
 **/Dockerfile
 *.dockerfile
+
+# Sensitive files
+credentials.txt
+backend/database.db
+*.db
+*.sqlite
+*.sqlite3

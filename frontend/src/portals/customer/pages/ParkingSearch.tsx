@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   Search, Map as MapIcon, List, SlidersHorizontal, RotateCcw,
@@ -7,13 +7,15 @@ import {
 } from 'lucide-react';
 import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
-import { useJsApiLoader, GoogleMap, MarkerF, InfoWindowF, DirectionsRenderer, PolylineF } from '@react-google-maps/api';
+import { GoogleMap, MarkerF, InfoWindowF, DirectionsRenderer, PolylineF } from '@react-google-maps/api';
 import { Badge } from '../../../components/ui/Badge';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ref, onValue, off } from 'firebase/database';
 import { db } from '../../../lib/firebase';
+import { useGoogleMaps } from '../../../providers/GoogleMapsProvider';
 
-import { useThemeStore } from '../../../store';
+import { useThemeStore, useLocationStore } from '../../../store';
+import { getAvailabilityStatus } from '../../../lib/parking-utils';
 
 const darkEnterpriseMapStyles: google.maps.MapTypeStyle[] = [
   { elementType: 'geometry', stylers: [{ color: '#0A0F1C' }] },
@@ -49,29 +51,74 @@ export function ParkingSearchPage() {
   const [selectedFacility, setSelectedFacility] = useState<any | null>(null);
   const [directionsResponse, setDirectionsResponse] = useState<google.maps.DirectionsResult | null>(null);
 
-  const { isLoaded: isJsLoaded } = useJsApiLoader({
-    id: 'google-map-script',
-    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ''
-  });
+  const { isLoaded: isJsLoaded } = useGoogleMaps();
 
   const isLoaded = isJsLoaded || (typeof window !== 'undefined' && Boolean((window as any).google?.maps?.Size));
 
+  const { location, searchDestination, clearSearchDestination } = useLocationStore();
   const [userLocation, setUserLocation] = useState<google.maps.LatLngLiteral | null>(null);
   const [mapCenter, setMapCenter] = useState({ lat: 21.1458, lng: 79.0882 }); // Nagpur Center
+  const [activeFilter, setActiveFilter] = useState<'ALL' | 'COMMERCIAL' | 'EV'>('ALL');
   
-  useEffect(() => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const loc = { lat: position.coords.latitude, lng: position.coords.longitude };
-          setUserLocation(loc);
-          setMapCenter(loc);
-        },
-        (error) => console.warn("Location permission denied or timed out", error),
-        { timeout: 1200, maximumAge: 600000, enableHighAccuracy: false }
-      );
+  const mapRef = useRef<google.maps.Map | null>(null);
+
+  const activeLocation = searchDestination || location;
+  const activeLocationName = activeLocation ? activeLocation.name : 'Nagpur';
+
+  const onLoad = useCallback((map: google.maps.Map) => {
+    mapRef.current = map;
+    // Initial zoom if needed
+    if (activeLocation) {
+      map.setZoom(14);
     }
-  }, []);
+  }, [activeLocation]);
+
+  useEffect(() => {
+    if (location && location.source === 'GPS') {
+      setUserLocation({ lat: location.latitude, lng: location.longitude });
+    } else {
+      setUserLocation(null);
+    }
+  }, [location]);
+
+  useEffect(() => {
+    if (activeLocation) {
+      const loc = { lat: activeLocation.latitude, lng: activeLocation.longitude };
+      setMapCenter(loc);
+
+      if (mapRef.current && window.google) {
+        const map = mapRef.current;
+        const currentCenter = map.getCenter();
+        
+        if (currentCenter) {
+          const dist = window.google.maps.geometry.spherical.computeDistanceBetween(
+            currentCenter,
+            new window.google.maps.LatLng(loc)
+          );
+
+          if (dist > 50000) {
+            // Far distance: Zoom out, pan, zoom in
+            map.setZoom(6);
+            setTimeout(() => {
+              map.panTo(loc);
+              setTimeout(() => {
+                map.setZoom(14);
+              }, 1000);
+            }, 500);
+          } else {
+            // Short distance: Just pan and zoom slightly if needed
+            map.panTo(loc);
+            setTimeout(() => {
+              map.setZoom(15);
+            }, 500);
+          }
+        } else {
+          map.panTo(loc);
+          map.setZoom(14);
+        }
+      }
+    }
+  }, [activeLocation]);
 
   const mapOptions = useMemo(() => ({
     disableDefaultUI: true,
@@ -90,93 +137,81 @@ export function ParkingSearchPage() {
     let isActive = true;
 
     const fetchFacilities = async () => {
+      if (!activeLocation) return;
+      
+      const radiusConfig = 50.0; // km
+      
+      // Helper to map a raw facility to UI format
+      const mapFacility = (f: any, idx: number) => {
+        const images = [
+          'https://images.unsplash.com/photo-1573348722427-f1d6819fdf98?auto=format&fit=crop&q=80&w=300&h=200',
+          'https://images.unsplash.com/photo-1621293954908-907159247fc8?auto=format&fit=crop&q=80&w=300&h=200',
+          'https://images.unsplash.com/photo-1506521781263-d8422e82f27a?auto=format&fit=crop&q=80&w=300&h=200'
+        ];
+        const capacity = f.capacity || f.totalCapacity || 50;
+        const slots = capacity;
+        const price = f.base_price_per_hour || f.pricing?.hourlyRate || 30;
+        const status = getAvailabilityStatus(slots, capacity);
+        
+        let fLat = Number(f.latitude) || (f.coordinates?.lat);
+        let fLng = Number(f.longitude) || (f.coordinates?.lng);
+        
+        // If coordinates are missing, fallback to activeLocation with a small random offset (e.g., ~1km)
+        // so that mock facilities created without exact map pins still show up in their city.
+        if (!fLat || !fLng) {
+          fLat = activeLocation.latitude + (Math.random() - 0.5) * 0.02;
+          fLng = activeLocation.longitude + (Math.random() - 0.5) * 0.02;
+        }
+        
+        let distanceInMeters = 0;
+        if (window.google && window.google.maps && window.google.maps.geometry) {
+          const centerLatLng = new window.google.maps.LatLng(activeLocation.latitude, activeLocation.longitude);
+          const facilityLatLng = new window.google.maps.LatLng(fLat, fLng);
+          distanceInMeters = window.google.maps.geometry.spherical.computeDistanceBetween(centerLatLng, facilityLatLng);
+        } else {
+          const dx = fLat - activeLocation.latitude;
+          const dy = fLng - activeLocation.longitude;
+          distanceInMeters = Math.sqrt(dx * dx + dy * dy) * 111320; 
+        }
+        const distanceKm = distanceInMeters / 1000;
+        
+        return {
+          id: f.id, 
+          name: f.name, 
+          address: `${f.city || 'Unknown'}, ${f.state || 'Unknown'}`,
+          distanceKm,
+          distance: `${distanceKm.toFixed(1)} km`,
+          slots, capacity,
+          rating: (4.0 + Math.random()).toFixed(1), 
+          reviews: Math.floor(Math.random() * 200) + 10,
+          price,
+          image: images[idx % images.length], 
+          status,
+          lat: fLat, lng: fLng,
+          type: f.type || 'STANDARD',
+          hasEv: f.ev_charging_available || f.description?.toLowerCase().includes('ev'),
+          _lastUpdated: 0
+        };
+      };
+
       try {
         const { ApiClient } = await import('../../../lib/api-client');
-        const facilitiesData: any[] = await ApiClient.get('/facilities/');
+        const facilitiesData: any[] = await ApiClient.get(`/facilities/nearby?lat=${activeLocation.latitude}&lng=${activeLocation.longitude}&radius=${radiusConfig}`);
         
         if (!isActive) return;
 
-        // Only show facilities that are actively LIVE
-        const live = facilitiesData.filter((f: any) => f.status === 'LIVE');
+        const live = facilitiesData.filter((f: any) => f.status === 'LIVE' || f.is_active === true);
         
-        const uiFacilities = live.map((f: any, idx: number) => {
-          const images = [
-            'https://images.unsplash.com/photo-1573348722427-f1d6819fdf98?auto=format&fit=crop&q=80&w=300&h=200',
-            'https://images.unsplash.com/photo-1621293954908-907159247fc8?auto=format&fit=crop&q=80&w=300&h=200',
-            'https://images.unsplash.com/photo-1506521781263-d8422e82f27a?auto=format&fit=crop&q=80&w=300&h=200'
-          ];
-          // Calculate dynamic values
-          const capacity = f.capacity || 50;
-          const slots = capacity; // Base slots, simulated websocket will alter this
-          const price = f.base_price_per_hour || 30;
-          
-          const availability = capacity > 0 ? (slots / capacity) * 100 : 0;
-          let status = 'High';
-          if (availability < 20) status = 'Low';
-          else if (availability < 50) status = 'Medium';
-          
-          return {
-            id: f.id, 
-            name: f.name, 
-            address: `${f.city}, ${f.state}`,
-            distance: `${(Math.random() * 5 + 0.5).toFixed(1)} km`,
-            slots: slots, 
-            capacity: capacity,
-            rating: (4.0 + Math.random()).toFixed(1), 
-            reviews: Math.floor(Math.random() * 200) + 10,
-            price: price,
-            image: images[idx % images.length], 
-            status,
-            lat: Number(f.latitude) || 21.1458, 
-            lng: Number(f.longitude) || 79.0882,
-            _lastUpdated: 0
-          };
-        });
+        const uiFacilities = live
+          .map((f, idx) => mapFacility(f, idx))
+          .filter((f): f is NonNullable<typeof f> => f !== null && f.distanceKm <= radiusConfig)
+          .sort((a, b) => a.distanceKm - b.distanceKm); 
         
         setFacilities(uiFacilities);
       } catch (err) {
-        console.warn('[ParkingSearch] Backend unavailable, using local mock data');
-        try {
-          const raw = localStorage.getItem('parkease_sa_facilities');
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            const live = parsed.filter((f: any) => f.approvalStatus === 'LIVE' || f.status === 'LIVE');
-            
-            const uiFacilities = live.map((f: any, idx: number) => {
-              const images = [
-                'https://images.unsplash.com/photo-1573348722427-f1d6819fdf98?auto=format&fit=crop&q=80&w=300&h=200',
-                'https://images.unsplash.com/photo-1621293954908-907159247fc8?auto=format&fit=crop&q=80&w=300&h=200',
-                'https://images.unsplash.com/photo-1506521781263-d8422e82f27a?auto=format&fit=crop&q=80&w=300&h=200'
-              ];
-              const capacity = f.capacity || 50;
-              const slots = capacity;
-              const price = f.base_price_per_hour || 30;
-              
-              const availability = capacity > 0 ? (slots / capacity) * 100 : 0;
-              let status = 'High';
-              if (availability < 20) status = 'Low';
-              else if (availability < 50) status = 'Medium';
-              
-              return {
-                id: f.id, 
-                name: f.name, 
-                address: `${f.city || 'Unknown'}, ${f.state || 'Unknown'}`,
-                distance: `${(Math.random() * 5 + 0.5).toFixed(1)} km`,
-                slots: slots, 
-                capacity: capacity,
-                rating: (4.0 + Math.random()).toFixed(1), 
-                reviews: Math.floor(Math.random() * 200) + 10,
-                price: price,
-                image: images[idx % images.length], 
-                status,
-                lat: f.coordinates?.lat || Number(f.latitude) || 21.1458, 
-                lng: f.coordinates?.lng || Number(f.longitude) || 79.0882,
-                _lastUpdated: 0
-              };
-            });
-            setFacilities(uiFacilities);
-          }
-        } catch {}
+        console.warn('[ParkingSearch] Backend unavailable');
+        if (!isActive) return;
+        setFacilities([]);
       }
     };
 
@@ -192,9 +227,7 @@ export function ParkingSearchPage() {
           const newSlots = Math.max(0, Math.min(f.capacity, f.slots + change));
           
           const availability = (newSlots / f.capacity) * 100;
-          let newStatus = 'High';
-          if (availability < 20) newStatus = 'Low';
-          else if (availability < 50) newStatus = 'Medium';
+          const newStatus = getAvailabilityStatus(newSlots, f.capacity);
 
           return { ...f, slots: newSlots, status: newStatus, _lastUpdated: Date.now() };
         }
@@ -207,7 +240,18 @@ export function ParkingSearchPage() {
       clearInterval(pollInterval);
       clearInterval(wsInterval);
     };
-  }, []);
+  }, [activeLocation]);
+
+  // Derived filtered facilities
+  const filteredFacilities = useMemo(() => {
+    let result = facilities;
+    if (activeFilter === 'COMMERCIAL') {
+      result = result.filter(f => f.type === 'COMMERCIAL');
+    } else if (activeFilter === 'EV') {
+      result = result.filter(f => f.hasEv);
+    }
+    return result;
+  }, [facilities, activeFilter]);
 
   // Fetch Route via Google Maps Directions API when a facility is selected
   useEffect(() => {
@@ -245,7 +289,18 @@ export function ParkingSearchPage() {
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-4 gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">Find Parking in Nagpur</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">Find Parking in {activeLocationName}</h1>
+              {searchDestination && (
+                <button 
+                  onClick={() => clearSearchDestination()}
+                  className="p-1 rounded-full text-gray-400 hover:text-gray-900 hover:bg-gray-100 dark:hover:bg-[#1B2345] dark:hover:text-white transition-colors"
+                  title="Clear Destination"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </button>
+              )}
+            </div>
             <p className="text-sm text-gray-500 dark:text-[#A1A6C4] mt-1">Live availability & instant booking</p>
           </div>
           
@@ -267,14 +322,23 @@ export function ParkingSearchPage() {
 
         {/* Clean Filter Chips */}
         <div className="flex items-center gap-3 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 md:mx-0 md:px-0">
-          <button className="shrink-0 h-9 px-5 rounded-full bg-black dark:bg-[#7C3AED] text-white text-sm font-medium shadow hover:bg-gray-900 dark:hover:bg-[#8B5CF6] transition-all">
+          <button 
+            onClick={() => setActiveFilter('ALL')}
+            className={`shrink-0 h-9 px-5 rounded-full text-sm font-medium transition-all ${activeFilter === 'ALL' ? 'bg-black dark:bg-[#7C3AED] text-white shadow' : 'border border-gray-200 dark:border-[#232A45] bg-white dark:bg-[#111628] text-gray-600 dark:text-[#A1A6C4] hover:bg-gray-50'}`}
+          >
             All Spots
           </button>
-          <button className="shrink-0 h-9 px-4 rounded-full border border-gray-200 dark:border-[#232A45] bg-white dark:bg-[#111628] text-gray-600 dark:text-[#A1A6C4] text-sm hover:border-gray-300 dark:hover:border-purple-500/50 hover:bg-gray-50 dark:hover:bg-[#161D36] transition-all flex items-center gap-2">
+          <button 
+            onClick={() => setActiveFilter('COMMERCIAL')}
+            className={`shrink-0 h-9 px-4 rounded-full flex items-center gap-2 text-sm transition-all ${activeFilter === 'COMMERCIAL' ? 'bg-black dark:bg-[#7C3AED] text-white shadow' : 'border border-gray-200 dark:border-[#232A45] bg-white dark:bg-[#111628] text-gray-600 dark:text-[#A1A6C4] hover:bg-gray-50'}`}
+          >
             Commercial
           </button>
-          <button className="shrink-0 h-9 px-4 rounded-full border border-gray-200 dark:border-[#232A45] bg-white dark:bg-[#111628] text-gray-600 dark:text-[#A1A6C4] text-sm hover:border-gray-300 dark:hover:border-purple-500/50 hover:bg-gray-50 dark:hover:bg-[#161D36] transition-all flex items-center gap-2">
-            <Zap className="w-4 h-4 text-emerald-500" /> EV Chargers
+          <button 
+            onClick={() => setActiveFilter('EV')}
+            className={`shrink-0 h-9 px-4 rounded-full flex items-center gap-2 text-sm transition-all ${activeFilter === 'EV' ? 'bg-black dark:bg-[#7C3AED] text-white shadow' : 'border border-gray-200 dark:border-[#232A45] bg-white dark:bg-[#111628] text-gray-600 dark:text-[#A1A6C4] hover:bg-gray-50'}`}
+          >
+            <Zap className={`w-4 h-4 ${activeFilter === 'EV' ? 'text-white' : 'text-emerald-500'}`} /> EV Chargers
           </button>
           <div className="ml-auto shrink-0 sticky right-0 bg-gradient-to-l from-white dark:from-[#161D36] via-white dark:via-[#161D36] to-transparent pl-4">
             <button className="h-9 px-4 rounded-full border border-gray-200 dark:border-[#232A45] md:border-transparent bg-white dark:bg-[#111628] text-gray-500 dark:text-[#A1A6C4] text-sm hover:text-black dark:hover:text-white hover:bg-gray-100 dark:hover:bg-[#161D36] transition-all flex items-center gap-2 shadow-sm md:shadow-none">
@@ -294,7 +358,7 @@ export function ParkingSearchPage() {
           className={`shrink-0 border-r border-gray-100 dark:border-[#232A45] overflow-y-auto p-4 bg-gray-50/30 dark:bg-[#0A0F1C] transition-all duration-300 ${view === 'list' ? 'w-full md:w-[400px] lg:w-[450px] border-r-0 md:border-r' : 'hidden md:block w-[400px] lg:w-[450px]'}`}
         >
           <AnimatePresence>
-            {facilities.length === 0 ? (
+            {filteredFacilities.length === 0 ? (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center justify-center h-48 text-center text-gray-500 dark:text-[#A1A6C4]">
                 <div className="w-12 h-12 bg-gray-100 dark:bg-[#161D36] rounded-full flex items-center justify-center mb-3">
                   <MapPin className="w-5 h-5 text-gray-400 dark:text-[#A1A6C4]" />
@@ -304,7 +368,7 @@ export function ParkingSearchPage() {
               </motion.div>
             ) : (
               <div className="space-y-4">
-                {facilities.map((f, idx) => (
+                {filteredFacilities.map((f, idx) => (
                   <motion.div
                     layout
                     key={f.id}
@@ -369,11 +433,12 @@ export function ParkingSearchPage() {
             <GoogleMap
               mapContainerStyle={{ width: '100%', height: '100%' }}
               center={mapCenter}
-              zoom={13}
+              zoom={14}
               options={mapOptions}
+              onLoad={onLoad}
               onClick={() => setSelectedFacility(null)} 
             >
-              {facilities.map((f) => (
+              {filteredFacilities.map((f) => (
                 <MarkerF
                   key={f.id}
                   position={{ lat: f.lat, lng: f.lng }}

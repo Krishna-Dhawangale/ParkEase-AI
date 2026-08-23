@@ -1,8 +1,10 @@
 import { create } from 'zustand';
-import type { LiveSlotData, ParkingLayoutJSON } from './types';
+import type { LiveSlotData } from './types';
+import type { TwinBuilderProject } from '../../portals/client-admin/digitalTwin/data';
 
 interface DigitalTwinState {
-  layout: ParkingLayoutJSON | null;
+  project: TwinBuilderProject | null;
+  activeFloorId: string;
   liveData: Record<string, LiveSlotData>;
   hoveredSlotId: string | null;
   selectedSlotId: string | null;
@@ -25,7 +27,8 @@ interface DigitalTwinState {
   };
   cameraTarget: [number, number, number] | null;
   
-  setLayout: (layout: ParkingLayoutJSON) => void;
+  setProject: (project: TwinBuilderProject | null, activeFloorId?: string) => void;
+  setActiveFloorId: (id: string) => void;
   updateLiveData: (data: LiveSlotData[]) => void;
   setHoveredSlot: (id: string | null) => void;
   setSelectedSlot: (id: string | null) => void;
@@ -36,11 +39,12 @@ interface DigitalTwinState {
 }
 
 export const useDigitalTwinStore = create<DigitalTwinState>((set) => ({
-  layout: null,
+  project: null,
+  activeFloorId: '',
   liveData: {},
   hoveredSlotId: null,
   selectedSlotId: null,
-  viewMode: '3D',
+  viewMode: '2D', // Default to 2D for customer portal
   filters: {
     Available: true,
     Occupied: true,
@@ -59,7 +63,11 @@ export const useDigitalTwinStore = create<DigitalTwinState>((set) => ({
   },
   cameraTarget: null,
 
-  setLayout: (layout) => set({ layout }),
+  setProject: (project, activeFloorId) => set((state) => {
+    const defaultFloorId = activeFloorId || project?.activeFloorId || project?.floors?.[0]?.id || '';
+    return { project, activeFloorId: state.activeFloorId || defaultFloorId };
+  }),
+  setActiveFloorId: (id) => set({ activeFloorId: id }),
   updateLiveData: (data) => set((state) => {
     const newData = { ...state.liveData };
     data.forEach(slot => { newData[slot.id] = slot; });

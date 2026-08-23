@@ -20,7 +20,7 @@ export function PlacesSearch({ onSelect, placeholder = 'Search location...', cla
     clearSuggestions,
   } = usePlacesAutocomplete({
     requestOptions: {
-      /* Define search scope here if needed, e.g. restrict to a country */
+      componentRestrictions: { country: 'in' },
     },
     debounce: 300,
   });

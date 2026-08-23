@@ -23,6 +23,7 @@ class Facility(Base):
     currency = Column(String, default="USD")
     status = Column(String, default="DRAFT")
     is_active = Column(Boolean, default=True)
+    draft_digital_twin_json = Column(JSON, nullable=True) # Stores the complete TwinBuilderProject state for drafts
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 

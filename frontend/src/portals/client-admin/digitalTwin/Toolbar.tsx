@@ -34,7 +34,7 @@ interface ToolbarProps {
   onImport: () => void;
 }
 
-const tools: { id: ToolType; icon: React.ElementType; label: string; shortcut: string }[] = [
+const tools: { id: ToolType; icon: any; label: string; shortcut: string }[] = [
   { id: 'select', icon: MousePointer2, label: 'Select', shortcut: 'V' },
   { id: 'pan', icon: Hand, label: 'Pan', shortcut: 'H' },
   { id: 'add', icon: Plus, label: 'Add Slot', shortcut: 'A' },

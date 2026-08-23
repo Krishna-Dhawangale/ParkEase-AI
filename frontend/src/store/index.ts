@@ -119,8 +119,8 @@ interface AuthStore {
   logout: () => void;
 }
 
-const initialToken = localStorage.getItem('parkease-token');
-const initialUserStr = localStorage.getItem('parkease-user');
+const initialToken = sessionStorage.getItem('parkease-token');
+const initialUserStr = sessionStorage.getItem('parkease-user');
 let initialUser: AuthUser | null = null;
 
 if (initialUserStr) {
@@ -154,8 +154,8 @@ export const useAuthStore = create<AuthStore>((set) => ({
       normalizedUser.permissions = resolveUserPermissions(normalizedUser.role, normalizedUser.subRole as any);
     }
 
-    localStorage.setItem('parkease-token', token);
-    localStorage.setItem('parkease-user', JSON.stringify(normalizedUser));
+    sessionStorage.setItem('parkease-token', token);
+    sessionStorage.setItem('parkease-user', JSON.stringify(normalizedUser));
     set({ isAuthenticated: true, user: normalizedUser, token });
   },
   setAuth: (token, user) => {
@@ -167,18 +167,18 @@ export const useAuthStore = create<AuthStore>((set) => ({
       normalizedUser.permissions = resolveUserPermissions(normalizedUser.role, normalizedUser.subRole as any);
     }
 
-    localStorage.setItem('parkease-token', token);
-    localStorage.setItem('parkease-user', JSON.stringify(normalizedUser));
+    sessionStorage.setItem('parkease-token', token);
+    sessionStorage.setItem('parkease-user', JSON.stringify(normalizedUser));
     set({ isAuthenticated: true, user: normalizedUser, token });
   },
   updateUser: (user) => {
-    localStorage.setItem('parkease-user', JSON.stringify(user));
+    sessionStorage.setItem('parkease-user', JSON.stringify(user));
     set({ user });
   },
   logout: () => {
-    localStorage.removeItem('parkease-token');
-    localStorage.removeItem('parkease-user');
-    localStorage.removeItem('parkease-tenant');
+    sessionStorage.removeItem('parkease-token');
+    sessionStorage.removeItem('parkease-user');
+    sessionStorage.removeItem('parkease-tenant');
     set({ isAuthenticated: false, user: null, token: null });
     useTenantStore.getState().clearTenant();
   },
@@ -188,11 +188,13 @@ import type { Tenant } from '../types/models';
 
 interface TenantStore {
   currentTenant: Tenant | null;
+  activeFacility: any | null;
   setTenant: (tenant: Tenant) => void;
+  setActiveFacility: (facility: any | null) => void;
   clearTenant: () => void;
 }
 
-const initialTenantStr = localStorage.getItem('parkease-tenant');
+const initialTenantStr = sessionStorage.getItem('parkease-tenant');
 let initialTenant: Tenant | null = null;
 if (initialTenantStr) {
   try {
@@ -202,13 +204,17 @@ if (initialTenantStr) {
 
 export const useTenantStore = create<TenantStore>((set) => ({
   currentTenant: initialTenant,
+  activeFacility: null,
   setTenant: (tenant) => {
-    localStorage.setItem('parkease-tenant', JSON.stringify(tenant));
-    set({ currentTenant: tenant });
+    sessionStorage.setItem('parkease-tenant', JSON.stringify(tenant));
+    set({ currentTenant: tenant, activeFacility: null });
+  },
+  setActiveFacility: (facility) => {
+    set({ activeFacility: facility });
   },
   clearTenant: () => {
-    localStorage.removeItem('parkease-tenant');
-    set({ currentTenant: null });
+    sessionStorage.removeItem('parkease-tenant');
+    set({ currentTenant: null, activeFacility: null });
   }
 }));
 
@@ -247,3 +253,5 @@ export const useWebSocketStore = create<WebSocketStore>((set) => ({
   setConnectionStatus: (status) => set((state) => ({ ...state, ...status })),
   setLastMessage: (msg) => set({ lastMessage: msg }),
 }));
+
+export * from './locationStore';

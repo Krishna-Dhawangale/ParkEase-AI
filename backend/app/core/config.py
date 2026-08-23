@@ -4,7 +4,7 @@ import os
 from dotenv import load_dotenv
 
 # Load root .env file
-load_dotenv(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../.env")))
+load_dotenv(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.env")))
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "ParkEase AI Backend API"

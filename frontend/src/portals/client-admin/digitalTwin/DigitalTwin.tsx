@@ -50,6 +50,7 @@ import {
 import { getDigitalTwinStorageKey } from './sync';
 import { useTenantStore } from '../../../store';
 import { DigitalTwinService } from '../../../services/digital-twin.service';
+import { ApiClient } from '../../../lib/api-client';
 import { DigitalTwinHeader } from './components/DigitalTwinHeader';
 import { EditorToolbar } from './components/EditorToolbar';
 import { PropertiesPanel } from './components/PropertiesPanel';
@@ -75,7 +76,7 @@ type RotationDragState = {
   startAngle: number;
 } | null;
 
-const toolItems: { id: ToolMode; label: string; icon: React.ElementType; shortcut?: string }[] = [
+const toolItems: { id: ToolMode; label: string; icon: any; shortcut?: string }[] = [
   { id: 'select', label: 'Select', icon: MousePointer2, shortcut: 'V' },
   { id: 'move', label: 'Move', icon: Move, shortcut: 'M' },
   { id: 'wall', label: 'Draw Wall', icon: Box },
@@ -88,7 +89,7 @@ const toolItems: { id: ToolMode; label: string; icon: React.ElementType; shortcu
   { id: 'text', label: 'Add Text', icon: Type, shortcut: 'T' },
 ];
 
-const iconForType: Partial<Record<TwinObjectType, React.ElementType>> = {
+const iconForType: Partial<Record<TwinObjectType, any>> = {
   'parking-slot': ParkingSquare,
   'disabled-slot': Accessibility,
   'ev-slot': Zap,
@@ -136,17 +137,28 @@ const createSnapshot = (project: TwinBuilderProject, activeFloorId: string, labe
   project: cloneProject(project),
 });
 
-const loadBuilderState = (tenantId?: string, facilityId?: string): PersistedBuilderState => {
+const loadBuilderState = (activeTenantId?: string, facilityId?: string): PersistedBuilderState => {
   if (typeof window === 'undefined') {
     return { project: cloneProject(mockTwinBuilderProject), activeFloorId: mockTwinBuilderProject.activeFloorId, viewportRotation: 0, snapshots: [] };
   }
 
   try {
-    const raw = window.localStorage.getItem(getDigitalTwinStorageKey(tenantId, facilityId));
+    const key = getDigitalTwinStorageKey(activeTenantId, facilityId);
+    let raw = window.localStorage.getItem(key);
+    
+    // One-time migration from global to specific facility
+    if ((!raw || raw === 'null') && facilityId) {
+      const globalKey = getDigitalTwinStorageKey(activeTenantId, undefined);
+      const globalRaw = window.localStorage.getItem(globalKey);
+      if (globalRaw && globalRaw !== 'null') {
+        raw = globalRaw;
+        window.localStorage.setItem(key, globalRaw);
+      }
+    }
+
     if (!raw) {
       return { project: cloneProject(mockTwinBuilderProject), activeFloorId: mockTwinBuilderProject.activeFloorId, viewportRotation: 0, snapshots: [] };
     }
-
     const parsed = JSON.parse(raw) as Partial<PersistedBuilderState> & { project?: TwinBuilderProject };
     if (!parsed.project?.floors?.length) {
       return { project: cloneProject(mockTwinBuilderProject), activeFloorId: mockTwinBuilderProject.activeFloorId, viewportRotation: 0, snapshots: [] };
@@ -169,10 +181,11 @@ const loadBuilderState = (tenantId?: string, facilityId?: string): PersistedBuil
 
 const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnly?: boolean; facilityId?: string }) => {
   const currentTenant = useTenantStore(s => s.currentTenant);
+  const activeFacility = useTenantStore(s => s.activeFacility);
   const activeTenantId = currentTenant?.id ?? undefined;
   
   const [searchParams] = useSearchParams();
-  const facilityId = propFacilityId || searchParams.get('facilityId') || undefined;
+  const facilityId = propFacilityId || searchParams.get('facilityId') || activeFacility?.id || undefined;
 
   const [initialState] = useState(() => loadBuilderState(activeTenantId, facilityId));
   const [project, setProject] = useState<TwinBuilderProject>(() => cloneProject(initialState.project));
@@ -188,6 +201,28 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
   const [cameraOrbit, setCameraOrbit] = useState({ x: 60, z: -45 });
   const [isPanningCanvas, setIsPanningCanvas] = useState(false);
   const [isOrbiting, setIsOrbiting] = useState(false);
+
+  // Fetch from backend on mount
+  useEffect(() => {
+    let mounted = true;
+    async function fetchBackendDraft() {
+      if (!facilityId) return;
+      try {
+        const payload = await DigitalTwinService.getProject(activeTenantId || '', facilityId);
+        if (mounted && payload && payload.project && payload.project.floors && payload.project.floors.length > 0) {
+          setProject(cloneProject(payload.project));
+          setActiveFloorId(payload.activeFloorId || payload.project.floors[0].id);
+          if (typeof payload.viewportRotation === 'number') setLayoutRotation(payload.viewportRotation);
+          if (Array.isArray(payload.snapshots)) setVersionHistory(payload.snapshots);
+        }
+      } catch (err) {
+        console.error('Failed to load backend digital twin:', err);
+      }
+    }
+    fetchBackendDraft();
+    return () => { mounted = false; };
+  }, [facilityId, activeTenantId]);
+
   const [canvasDragStart, setCanvasDragStart] = useState<{x: number, y: number, panX: number, panY: number, orbitX: number, orbitZ: number} | null>(null);
   const [showGrid, setShowGrid] = useState(true);
   const [snapToGrid, setSnapToGrid] = useState(true);
@@ -503,8 +538,8 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
           viewportRotation: layoutRotation,
           snapshots: versionHistory,
         };
-        if (activeTenantId) {
-          await DigitalTwinService.saveProject(activeTenantId, payload, facilityId);
+        if (facilityId) {
+          await DigitalTwinService.saveProject(activeTenantId || '', payload, facilityId);
         } else {
           const key = getDigitalTwinStorageKey(activeTenantId, facilityId);
           const json = JSON.stringify(payload);
@@ -563,8 +598,8 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
       const nextX = dragState.originX + rotatedDelta.x;
       const nextY = dragState.originY + rotatedDelta.y;
       updateObject(dragState.id, {
-        x: snapToGrid ? snap(nextX, project.canvas.gridSize) : Math.round(nextX),
-        y: snapToGrid ? snap(nextY, project.canvas.gridSize) : Math.round(nextY),
+        x: snapToGrid ? snap(nextX, project.canvas?.gridSize || 20) : Math.round(nextX),
+        y: snapToGrid ? snap(nextY, project.canvas?.gridSize || 20) : Math.round(nextY),
       });
     }
     if (dragState.kind === 'resize') {
@@ -586,14 +621,13 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
   const onCanvasDrop = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     const type = event.dataTransfer.getData('application/parkease-component') as TwinObjectType;
-    if (!type) return;
-    const rect = event.currentTarget.getBoundingClientRect();
+    if (!type || !boardRef.current) return;
+    
+    const rect = boardRef.current.getBoundingClientRect();
     const rawX = (event.clientX - rect.left) / zoom;
     const rawY = (event.clientY - rect.top) / zoom;
-    const centerX = project.canvas.width / 2;
-    const centerY = project.canvas.height / 2;
-    const rotatedPoint = layoutRotation === 0 ? { x: rawX, y: rawY } : rotateDelta(rawX - centerX, rawY - centerY, layoutRotation);
-    addObject(type, centerX + rotatedPoint.x, centerY + rotatedPoint.y);
+    
+    addObject(type, snapToGrid ? snap(rawX, project.canvas.gridSize) : Math.round(rawX), snapToGrid ? snap(rawY, project.canvas.gridSize) : Math.round(rawY));
   };
 
   const exportJson = () => {
@@ -846,7 +880,36 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
         canUndo={history.length > 0}
         canRedo={future.length > 0}
         saveLayout={saveLayout}
-        publishLayout={() => { saveLayout(); showToast('Digital Twin Published successfully! Your facility is now LIVE.'); }}
+        publishLayout={async () => { 
+          if (validation.length > 0) {
+            const proceed = window.confirm('There are validation warnings. Are you sure you want to publish?');
+            if (!proceed) {
+              setIsSettingsOpen(true);
+              return;
+            }
+          }
+          const payload: PersistedBuilderState = { project, activeFloorId, viewportRotation: layoutRotation, snapshots: versionHistory };
+          try {
+            let targetFacilityId = facilityId;
+            if (!targetFacilityId && activeFacility) {
+              targetFacilityId = activeFacility.id;
+            }
+            if (!targetFacilityId) {
+              try {
+                const res = await ApiClient.get('/facilities');
+                if (res && res.length > 0) targetFacilityId = res[0].id;
+              } catch (e) {}
+            }
+            if (targetFacilityId) {
+              await DigitalTwinService.publishProject(activeTenantId || '', payload, targetFacilityId);
+              showToast('Digital Twin Published successfully! Your facility is now LIVE.'); 
+            } else {
+              showToast('Failed to publish: No facility ID provided and no facilities found.');
+            }
+          } catch (e) {
+            showToast('Failed to publish');
+          }
+        }}
         previewMode={previewMode}
         setPreviewMode={setPreviewMode}
         showSettingsMenu={() => setIsSettingsOpen(true)}
@@ -916,13 +979,13 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
                 previewMode === '3D' && 'scene-3d'
               )}
               style={{
-                width: project.canvas.width,
-                height: project.canvas.height,
+                width: project.canvas?.width || 1400,
+                height: project.canvas?.height || 900,
                 transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom}) rotateZ(${layoutRotation}deg) ${previewMode === '3D' ? `rotateX(${cameraOrbit.x}deg) rotateZ(${cameraOrbit.z}deg)` : ''}`,
                 transformOrigin: 'top center',
                 transformStyle: 'preserve-3d',
                 backgroundImage: showGrid ? 'linear-gradient(90deg, rgba(148, 163, 184, 0.1) 1px, transparent 1px), linear-gradient(rgba(148, 163, 184, 0.1) 1px, transparent 1px)' : undefined,
-                backgroundSize: `${project.canvas.gridSize}px ${project.canvas.gridSize}px`,
+                backgroundSize: `${project.canvas?.gridSize || 20}px ${project.canvas?.gridSize || 20}px`,
               }}
             >
               <button

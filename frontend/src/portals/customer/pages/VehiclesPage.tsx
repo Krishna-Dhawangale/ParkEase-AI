@@ -5,36 +5,24 @@ import {
   X, CheckCircle2, ShieldCheck, Check, Trash2, Edit3, MapPin
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-
-export interface Vehicle {
-  id: string;
-  plate: string;
-  model: string;
-  bodyType: 'Hatchback' | 'Sedan' | 'SUV' | 'EV' | 'Bike';
-  fuelType: 'Petrol' | 'Diesel' | 'Electric' | 'Hybrid' | 'CNG';
-  color: string;
-  isPrimary: boolean;
-  image: string;
-}
+import { VehicleService, type VehicleDTO } from '../../../services/vehicle.service';
 
 export function VehiclesPage() {
   const navigate = useNavigate();
 
-  const [vehicles, setVehicles] = useState<Vehicle[]>(() => {
-    const saved = localStorage.getItem('parkease-vehicles');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      } catch (e) {}
-    }
-    return [];
-  });
+  const [vehicles, setVehicles] = useState<VehicleDTO[]>([]);
 
-  // Persist to localStorage whenever vehicles state changes
   React.useEffect(() => {
-    localStorage.setItem('parkease-vehicles', JSON.stringify(vehicles));
-  }, [vehicles]);
+    const fetchVehicles = async () => {
+      try {
+        const data = await VehicleService.getVehicles();
+        setVehicles(data);
+      } catch (error: any) {
+        showToast(error.message || 'Failed to load vehicles');
+      }
+    };
+    fetchVehicles();
+  }, []);
 
   // Modal State
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -60,51 +48,60 @@ export function VehiclesPage() {
   const handleSetPrimary = (id: string) => {
     setVehicles(prev => prev.map(v => ({
       ...v,
-      isPrimary: v.id === id
+      is_default: v.id === id
     })));
     const primaryVehicle = vehicles.find(v => v.id === id);
     if (primaryVehicle) {
-      showToast(`${primaryVehicle.plate} set as Primary vehicle!`);
+      showToast(`${primaryVehicle.license_plate} set as Primary vehicle!`);
     }
   };
 
-  const handleDeleteVehicle = (id: string) => {
-    const vToDelete = vehicles.find(v => v.id === id);
-    setVehicles(prev => prev.filter(v => v.id !== id));
-    showToast(`Vehicle ${vToDelete?.plate || ''} removed successfully.`);
+  const handleDeleteVehicle = async (id: string) => {
+    try {
+      if (id) {
+        await VehicleService.deleteVehicle(id);
+      }
+      const vToDelete = vehicles.find(v => v.id === id);
+      setVehicles(prev => prev.filter(v => v.id !== id));
+      showToast(`Vehicle ${vToDelete?.license_plate || ''} removed successfully.`);
+    } catch (error: any) {
+      showToast(error.message || 'Failed to delete vehicle');
+    }
   };
 
-  const handleAddVehicleSubmit = (e: React.FormEvent) => {
+  const handleAddVehicleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!plate || !model) return;
 
-    const newVehicle: Vehicle = {
-      id: `v-${Date.now()}`,
-      plate: plate.toUpperCase(),
-      model,
-      bodyType,
-      fuelType,
-      color,
-      isPrimary: isPrimary || vehicles.length === 0,
-      image: fuelType === 'Electric' 
-        ? 'https://images.unsplash.com/photo-1563720223185-11003d516935?auto=format&fit=crop&q=80&w=300&h=200' 
-        : 'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&q=80&w=300&h=200'
-    };
+    try {
+      const data: Partial<VehicleDTO> = {
+        license_plate: plate.toUpperCase(),
+        model,
+        make: model, // Using model as make for simplicity
+        type: bodyType,
+        color,
+        is_default: isPrimary || vehicles.length === 0,
+      };
 
-    if (newVehicle.isPrimary) {
-      setVehicles(prev => prev.map(v => ({ ...v, isPrimary: false })).concat(newVehicle));
-    } else {
-      setVehicles(prev => [...prev, newVehicle]);
+      const newVehicle = await VehicleService.createVehicle(data);
+
+      if (newVehicle.is_default) {
+        setVehicles(prev => prev.map(v => ({ ...v, is_default: false })).concat(newVehicle));
+      } else {
+        setVehicles(prev => [...prev, newVehicle]);
+      }
+
+      setIsAddModalOpen(false);
+      setPlate('');
+      setModel('');
+      setIsPrimary(false);
+      showToast(`Vehicle ${newVehicle.license_plate} added successfully!`);
+    } catch (error: any) {
+      showToast(error.message || 'Failed to add vehicle');
     }
-
-    setIsAddModalOpen(false);
-    setPlate('');
-    setModel('');
-    setIsPrimary(false);
-    showToast(`Vehicle ${newVehicle.plate} added successfully!`);
   };
 
-  const primaryVehicle = vehicles.find(v => v.isPrimary) || vehicles[0];
+  const primaryVehicle = vehicles.find(v => v.is_default) || vehicles[0];
 
   return (
     <div className="p-4 md:p-8 max-w-7xl mx-auto space-y-8 font-sans pb-24">
@@ -146,21 +143,20 @@ export function VehiclesPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
           {vehicles.map((vehicle) => (
-            <div 
-              key={vehicle.id}
+            <div key={vehicle.id || vehicle.license_plate}
               className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow relative group"
             >
               <div>
                 {/* Top Badge & Menu */}
                 <div className="flex items-center justify-between mb-4 min-h-[24px]">
-                  {vehicle.isPrimary ? (
+                  {vehicle.is_default ? (
                     <span className="bg-emerald-50 text-emerald-600 text-[10px] font-bold px-2.5 py-0.5 rounded-full">
                       Primary
                     </span>
                   ) : <div />}
 
                   <button 
-                    onClick={() => handleDeleteVehicle(vehicle.id)}
+                    onClick={() => handleDeleteVehicle(vehicle.id!)}
                     title="Remove Vehicle"
                     className="p-1 rounded-lg text-gray-300 hover:text-red-600 hover:bg-red-50 transition-colors"
                   >
@@ -172,17 +168,17 @@ export function VehiclesPage() {
                 <div className="flex items-center gap-4 mb-4">
                   <div className="w-24 h-20 bg-gray-50 rounded-2xl overflow-hidden shrink-0 border border-gray-100 p-1 flex items-center justify-center">
                     <img 
-                      src={vehicle.image} 
+                      src={'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&q=80&w=300&h=200'} 
                       alt={vehicle.model} 
                       className="w-full h-full object-cover rounded-xl"
                     />
                   </div>
 
                   <div className="min-w-0">
-                    <h3 className="font-bold text-gray-900 text-lg truncate tracking-tight">{vehicle.plate}</h3>
+                    <h3 className="font-bold text-gray-900 text-lg truncate tracking-tight">{vehicle.license_plate}</h3>
                     <p className="text-xs text-gray-500 font-medium truncate mt-0.5">{vehicle.model}</p>
                     <span className="inline-block bg-gray-100 text-gray-600 text-[10px] font-semibold px-2 py-0.5 rounded-md mt-2">
-                      {vehicle.bodyType}
+                      {vehicle.type}
                     </span>
                   </div>
                 </div>
@@ -192,7 +188,7 @@ export function VehiclesPage() {
               <div className="border-t border-gray-100 pt-3 mt-4 flex items-center justify-between text-xs text-gray-500 font-medium">
                 <div className="flex items-center gap-1">
                   <Fuel className="w-3.5 h-3.5 text-gray-400" />
-                  <span>{vehicle.fuelType}</span>
+                  <span>Petrol</span>
                 </div>
 
                 <div className="flex items-center gap-1">
@@ -200,14 +196,14 @@ export function VehiclesPage() {
                   <span>{vehicle.color}</span>
                 </div>
 
-                {vehicle.isPrimary ? (
+                {vehicle.is_default ? (
                   <div className="flex items-center gap-1 text-gray-900 font-bold">
                     <Star className="w-3.5 h-3.5 fill-black text-black" />
                     <span>Primary</span>
                   </div>
                 ) : (
                   <button 
-                    onClick={() => handleSetPrimary(vehicle.id)}
+                    onClick={() => handleSetPrimary(vehicle.id!)}
                     className="flex items-center gap-1 text-gray-500 hover:text-black font-medium transition-colors"
                   >
                     <Star className="w-3.5 h-3.5 text-gray-400" />
@@ -259,7 +255,7 @@ export function VehiclesPage() {
                 <p className="text-xs text-gray-400 mt-0.5 mb-3">Select your default vehicle for quicker bookings.</p>
                 {primaryVehicle ? (
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-gray-900">{primaryVehicle.plate}</span>
+                    <span className="text-xs font-bold text-gray-900">{primaryVehicle.license_plate}</span>
                     <span className="bg-emerald-50 text-emerald-600 text-[10px] font-bold px-2 py-0.5 rounded-full">
                       Primary
                     </span>

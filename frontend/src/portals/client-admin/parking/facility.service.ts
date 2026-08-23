@@ -111,7 +111,7 @@ function saveLocalFacilities(facilities: ClientFacility[]) {
         }
       } catch {}
 
-      let approvalStatus = cf.status;
+      let approvalStatus: any = cf.status;
       if (approvalStatus === 'PENDING_APPROVAL') approvalStatus = 'UNDER_REVIEW';
 
       const saFacility = {
@@ -123,7 +123,7 @@ function saveLocalFacilities(facilities: ClientFacility[]) {
         state: cf.state,
         coordinates: cf.latitude && cf.longitude ? { lat: Number(cf.latitude), lng: Number(cf.longitude) } : undefined,
         type: cf.type as any, // Mapped loosely
-        approvalStatus: approvalStatus,
+        approvalStatus: approvalStatus as any,
         capacity: cf.totalCapacity,
         currentOccupancy: index >= 0 ? saFacs[index].currentOccupancy : 0,
         floors: cf.floors,
@@ -156,13 +156,21 @@ const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 export const FacilityService = {
   // Get all facilities for a tenant
   async getByTenant(tenantId: string): Promise<ClientFacility[]> {
+    const localFacilities = getLocalFacilities().filter(f => f.tenantId === tenantId);
+    
     try {
-      const facilities = await ApiClient.get<any[]>('/facilities/');
-      return facilities.map(f => ({ ...f, tenantId: f.tenant_id, id: f.id })).filter((f: any) => f.tenantId === tenantId);
+      const backendFacilities = await ApiClient.get<any[]>('/facilities/');
+      const backendMapped = backendFacilities
+        .map(f => ({ ...f, tenantId: f.tenant_id, id: f.id }))
+        .filter((f: any) => f.tenantId === tenantId);
+      
+      // Merge: backend facilities take priority, then add local-only ones
+      const backendIds = new Set(backendMapped.map(f => f.id));
+      const localOnly = localFacilities.filter(f => !backendIds.has(f.id));
+      return [...backendMapped, ...localOnly];
     } catch (error) {
-      console.warn('[FacilityService] Backend unavailable, using local mock data');
-      const facilities = getLocalFacilities();
-      return facilities.filter(f => f.tenantId === tenantId);
+      console.warn('[FacilityService] Backend unavailable, using local data');
+      return localFacilities;
     }
   },
 
@@ -176,15 +184,19 @@ export const FacilityService = {
 
   // Get a single facility
   async getById(tenantId: string, facilityId: string): Promise<ClientFacility | null> {
+    // Always check local first for fast response
+    const localFac = getLocalFacilities().find(f => f.id === facilityId && f.tenantId === tenantId);
+    
     try {
       const facility: any = await ApiClient.get(`/facilities/${facilityId}`);
       if (facility.tenant_id === tenantId || facility.tenantId === tenantId) {
         return { ...facility, tenantId: facility.tenant_id };
       }
-      return null;
+      // Backend found it but wrong tenant — return local if available
+      return localFac || null;
     } catch (error) {
-      const facilities = getLocalFacilities();
-      return facilities.find(f => f.id === facilityId && f.tenantId === tenantId) || null;
+      // Backend doesn't have it — return local
+      return localFac || null;
     }
   },
 
@@ -205,10 +217,21 @@ export const FacilityService = {
     };
     
     try {
-      return await ApiClient.post<ClientFacility>('/facilities/', payload);
+      const res = await ApiClient.post<ClientFacility>('/facilities/', payload);
+      // Also save locally for quick access
+      const facilities = getLocalFacilities();
+      const newFacility: ClientFacility = {
+        ...payload,
+        id: res.id || `fac-${uid()}`,
+        pricingConfigured: false,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+      facilities.push(newFacility);
+      saveLocalFacilities(facilities);
+      return res;
     } catch (error) {
-      console.error('[FacilityService] Backend error on create:', error);
-      console.warn('[FacilityService] Backend unavailable, saving locally');
+      console.warn('[FacilityService] Backend create failed, saving locally. Will sync on Submit for Approval.', error);
       const facilities = getLocalFacilities();
       const newFacility: ClientFacility = {
         ...payload,
@@ -223,24 +246,59 @@ export const FacilityService = {
     }
   },
 
+  // Ensure a facility exists in the backend (sync from local if needed)
+  async _ensureBackendFacility(tenantId: string, facilityId: string): Promise<string> {
+    // Try to fetch from backend first
+    try {
+      const existing: any = await ApiClient.get(`/facilities/${facilityId}`);
+      if (existing && existing.id) return existing.id; // already exists
+    } catch {
+      // Facility not in backend — try to push from local data
+    }
+
+    // Find in local storage and push to backend
+    const facilities = getLocalFacilities();
+    const local = facilities.find(f => f.id === facilityId && f.tenantId === tenantId);
+    if (!local) return facilityId; // Return original ID if not found anywhere
+
+    try {
+      const payload = {
+        ...local,
+        tenantId: tenantId,
+      };
+      const created = await ApiClient.post<any>('/facilities/', payload);
+      
+      // Update local ID to match backend UUID
+      const newId = created.id;
+      const idx = facilities.findIndex(f => f.id === facilityId);
+      if (idx >= 0) {
+        facilities[idx].id = newId;
+        saveLocalFacilities(facilities);
+      }
+      return newId;
+    } catch {
+      console.warn('[FacilityService] Could not sync facility to backend, using local');
+      return facilityId;
+    }
+  },
+
   // Update a facility
   async update(tenantId: string, facilityId: string, data: Partial<ClientFacility>): Promise<ClientFacility> {
     try {
-      return await ApiClient.patch<ClientFacility>(`/facilities/${facilityId}`, data);
-    } catch (error) {
-      console.error('[FacilityService] Backend error on update:', error);
-      console.warn('[FacilityService] Backend unavailable, updating locally');
+      const res = await ApiClient.patch<ClientFacility>(`/facilities/${facilityId}`, data);
       const facilities = getLocalFacilities();
       const index = facilities.findIndex(f => f.id === facilityId && f.tenantId === tenantId);
-      
+      if (index !== -1) {
+        facilities[index] = { ...facilities[index], ...data, updatedAt: new Date().toISOString() };
+        saveLocalFacilities(facilities);
+      }
+      return res;
+    } catch {
+      console.warn('[FacilityService] Backend update failed, updating locally');
+      const facilities = getLocalFacilities();
+      const index = facilities.findIndex(f => f.id === facilityId && f.tenantId === tenantId);
       if (index === -1) throw new Error('Facility not found');
-      
-      facilities[index] = {
-        ...facilities[index],
-        ...data,
-        updatedAt: new Date().toISOString()
-      };
-      
+      facilities[index] = { ...facilities[index], ...data, updatedAt: new Date().toISOString() };
       saveLocalFacilities(facilities);
       return facilities[index];
     }
@@ -248,10 +306,25 @@ export const FacilityService = {
 
   // Submit for approval
   async submitForApproval(tenantId: string, facilityId: string): Promise<ClientFacility> {
-    return await this.update(tenantId, facilityId, {
+    // Step 1: Try to ensure the facility exists in the backend
+    const backendId = await this._ensureBackendFacility(tenantId, facilityId);
+
+    // Step 2: Update status to PENDING_APPROVAL
+    const res = await this.update(tenantId, backendId, {
       status: 'PENDING_APPROVAL',
       rejectionReason: undefined,
     });
+    
+    // Step 3: Sync local cache (use both IDs in case they differ)
+    const facilities = getLocalFacilities();
+    for (const fac of facilities) {
+      if ((fac.id === backendId || fac.id === facilityId) && fac.tenantId === tenantId) {
+        fac.status = 'PENDING_APPROVAL';
+      }
+    }
+    saveLocalFacilities(facilities);
+    
+    return res;
   },
 
   // Withdraw an approval request

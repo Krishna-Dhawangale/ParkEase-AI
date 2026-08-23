@@ -25,15 +25,23 @@ from jwt import PyJWKClient
 url = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"
 jwks_client = PyJWKClient(url)
 
-def verify_firebase_id_token(id_token: str) -> Optional[dict]:
+import asyncio
+
+# Create the PyJWKClient with a strict timeout to prevent urllib from hanging indefinitely.
+# In Python 3, PyJWKClient accepts kwargs which might be passed to urlopen or requests if it's PyJWT, but PyJWKClient in PyJWT 2+ doesn't natively expose timeout directly in the constructor. We can run it in a thread instead.
+
+# Re-initialize the client just in case
+jwks_client = PyJWKClient(url, cache_keys=True)
+
+async def verify_firebase_id_token_async(id_token: str) -> Optional[dict]:
     try:
         if settings.FIREBASE_CREDENTIALS_PATH:
-            # If credentials are provided, use Firebase Admin SDK
             init_firebase()
             return auth.verify_id_token(id_token, check_revoked=False)
             
-        # Fallback to manual JWT verification if no credentials are provided to avoid ADC errors
-        signing_key = jwks_client.get_signing_key_from_jwt(id_token)
+        # Run the synchronous PyJWKClient in a thread to prevent blocking the event loop
+        signing_key = await asyncio.to_thread(jwks_client.get_signing_key_from_jwt, id_token)
+        
         decoded_token = jwt.decode(
             id_token,
             signing_key.key,

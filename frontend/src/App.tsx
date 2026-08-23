@@ -31,10 +31,12 @@ import { OwnerAuthPage } from './pages/Auth/OwnerAuthPage';
 import { ChangePasswordPage } from './pages/Auth/ChangePasswordPage';
 import { ForcePasswordChange } from './pages/Auth/ForcePasswordChange';
 import { RoleProtectedRoute } from './components/auth/RoleProtectedRoute';
+import { GoogleMapsProvider } from './providers/GoogleMapsProvider';
 
 function App() {
   return (
-    <BrowserRouter>
+    <GoogleMapsProvider>
+      <BrowserRouter>
       <LenisProvider>
       <Routes>
         {/* Public landing */}
@@ -81,7 +83,8 @@ function App() {
         {superAdminRoutes}
       </Routes>
       </LenisProvider>
-    </BrowserRouter>
+      </BrowserRouter>
+    </GoogleMapsProvider>
   );
 }
 

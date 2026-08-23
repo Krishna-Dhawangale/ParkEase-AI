@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useCallback, useRef, useMemo } from 'react';
-import { GoogleMap, Marker, MarkerClusterer, useJsApiLoader } from '@react-google-maps/api';
+import { GoogleMap, Marker, MarkerClusterer } from '@react-google-maps/api';
+import { useGoogleMaps } from '../../providers/GoogleMapsProvider';
 
 export interface MapMarker {
   id: string;
@@ -54,10 +55,7 @@ export function SharedMap({
 }: SharedMapProps) {
   const mapRef = useRef<google.maps.Map | null>(null);
 
-  const { isLoaded } = useJsApiLoader({
-    id: 'google-map-script',
-    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ''
-  });
+  const { isLoaded } = useGoogleMaps();
 
   const onLoad = useCallback((map: google.maps.Map) => {
     mapRef.current = map;

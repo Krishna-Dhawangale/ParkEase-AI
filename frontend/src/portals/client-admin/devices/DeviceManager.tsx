@@ -42,7 +42,7 @@ interface Device {
 
 const mockDevices: Device[] = [];
 
-const typeIcons: Record<DeviceType, React.ElementType> = {
+const typeIcons: Record<DeviceType, any> = {
   Camera: Camera,
   Sensor: ScanLine,
   Barrier: Gauge,
@@ -50,7 +50,7 @@ const typeIcons: Record<DeviceType, React.ElementType> = {
   Controller: Server,
 };
 
-const statusConfig: Record<DeviceStatus, { icon: React.ElementType; color: string; bg: string }> = {
+const statusConfig: Record<DeviceStatus, { icon: any; color: string; bg: string }> = {
   Online: { icon: CheckCircle2, color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-500/10' },
   Offline: { icon: XCircle, color: 'text-rose-600 dark:text-rose-400', bg: 'bg-rose-50 dark:bg-rose-500/10' },
   Warning: { icon: AlertTriangle, color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-500/10' },

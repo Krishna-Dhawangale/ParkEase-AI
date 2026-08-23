@@ -6,10 +6,17 @@ import { motion, AnimatePresence } from 'framer-motion';
 export const RightPanel: React.FC = () => {
   const selectedSlotId = useDigitalTwinStore((state) => state.selectedSlotId);
   const setSelectedSlot = useDigitalTwinStore((state) => state.setSelectedSlot);
-  const layout = useDigitalTwinStore((state) => state.layout);
+  const project = useDigitalTwinStore((state) => state.project);
+  const activeFloorId = useDigitalTwinStore((state) => state.activeFloorId);
   const liveData = useDigitalTwinStore((state) => state.liveData);
 
-  const slot = useMemo(() => layout?.parkingSlots.find(s => s.id === selectedSlotId), [layout, selectedSlotId]);
+  const slot = useMemo(() => {
+    if (!project) return null;
+    const activeFloor = project.floors.find((f: any) => f.id === activeFloorId) || project.floors[0];
+    if (!activeFloor) return null;
+    return activeFloor.objects.find((o: any) => o.id === selectedSlotId);
+  }, [project, activeFloorId, selectedSlotId]);
+
   const live = selectedSlotId ? liveData[selectedSlotId] : null;
 
   return (
@@ -27,7 +34,7 @@ export const RightPanel: React.FC = () => {
             <div>
               <h2 className="text-3xl font-extrabold tracking-tight text-white mb-1">{slot.id}</h2>
               <p className="text-xs font-bold text-slate-400 tracking-widest uppercase">
-                {slot.type === 'EV' ? 'EV Charging Hub' : slot.type === 'Accessible' ? 'Accessible Parking' : 'Premium Standard'}
+                {slot.type === 'ev-slot' ? 'EV Charging Hub' : slot.type === 'disabled-slot' ? 'Accessible Parking' : 'Premium Standard'}
               </p>
             </div>
             <button
@@ -43,13 +50,13 @@ export const RightPanel: React.FC = () => {
             <div className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-bold tracking-wide border ${
                 live?.status === 'Occupied' ? 'bg-[#EF4444]/10 text-[#EF4444] border-[#EF4444]/20' : 
                 live?.status === 'Reserved' ? 'bg-[#F59E0B]/10 text-[#F59E0B] border-[#F59E0B]/20' :
-                slot.type === 'EV' ? 'bg-[#3B82F6]/10 text-[#3B82F6] border-[#3B82F6]/20' : 
+                slot.type === 'ev-slot' ? 'bg-[#3B82F6]/10 text-[#3B82F6] border-[#3B82F6]/20' : 
                 'bg-[#22C55E]/10 text-[#22C55E] border-[#22C55E]/20'
             }`}>
               <span className={`w-2 h-2 rounded-full ${
                 live?.status === 'Occupied' ? 'bg-[#EF4444]' : 
                 live?.status === 'Reserved' ? 'bg-[#F59E0B]' :
-                slot.type === 'EV' ? 'bg-[#3B82F6]' : 'bg-[#22C55E]'
+                slot.type === 'ev-slot' ? 'bg-[#3B82F6]' : 'bg-[#22C55E]'
               }`} />
               {(live?.status || 'Available').toUpperCase()}
             </div>

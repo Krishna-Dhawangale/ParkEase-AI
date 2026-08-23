@@ -6,11 +6,13 @@ import {
   ShieldCheck, Clock, Check
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useAuthStore } from '../../../store';
+import { useAuthStore, useLocationStore } from '../../../store';
+import { UserService } from '../../../services/user.service';
 
 export function ProfilePage() {
   const navigate = useNavigate();
-  const { user } = useAuthStore();
+  const { user, updateUser } = useAuthStore();
+  const { location: storeLoc } = useLocationStore();
 
   // Modals state
   const [activeModal, setActiveModal] = useState<'edit-profile' | 'password' | null>(null);
@@ -22,7 +24,13 @@ export function ProfilePage() {
   );
   const [email, setEmail] = useState(user?.email || '');
   const [phone, setPhone] = useState(user?.phone || '');
-  const [location, setLocation] = useState(user?.city || '');
+  const [location, setLocation] = useState(storeLoc?.name || user?.city || '');
+
+  React.useEffect(() => {
+    if (storeLoc?.name) {
+      setLocation(storeLoc.name);
+    }
+  }, [storeLoc]);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -32,10 +40,28 @@ export function ProfilePage() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const handleEditProfileSubmit = (e: React.FormEvent) => {
+  const handleEditProfileSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setActiveModal(null);
-    showToast('Profile updated successfully!');
+    try {
+      const parts = name.trim().split(' ');
+      const firstName = parts[0];
+      const lastName = parts.slice(1).join(' ');
+
+      const updatedUser = await UserService.updateProfile({
+        firstName,
+        lastName,
+        phone,
+        city: location,
+      });
+
+      // Update local store
+      updateUser({ ...user, ...updatedUser } as any);
+
+      setActiveModal(null);
+      showToast('Profile updated successfully!');
+    } catch (error: any) {
+      showToast(error.message || 'Failed to update profile');
+    }
   };
 
   const handleChangePasswordSubmit = (e: React.FormEvent) => {

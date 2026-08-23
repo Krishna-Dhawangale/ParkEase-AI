@@ -18,7 +18,7 @@ export function BookingModal({ facilityId }: BookingModalProps) {
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [startTime, setStartTime] = useState('10:00');
   const [endTime, setEndTime] = useState('12:00');
-  const [vehicleNo, setVehicleNo] = useState(user?.vehicles?.[0]?.plateNumber || '');
+  const [vehicleNo, setVehicleNo] = useState((user as any)?.vehicles?.[0]?.plateNumber || '');
 
   if (!selectedSlotId) return null;
 

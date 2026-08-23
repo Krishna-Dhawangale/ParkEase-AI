@@ -1,0 +1,50 @@
+================================================================================
+PARKEASE AI - PHASE 4 FEATURE TESTING CHECKLIST
+================================================================================
+Instructions: Test each flow in the Customer Portal. Mark [ ] as [PASS] or [FAIL].
+
+1. FACILITY SELECTION
+[ ] Find Parking -> select facility -> Facility details open with correct info.
+
+2. VIEW LOCATION ON MAP
+[ ] Click "View Location on Map" -> Map centers on the selected facility.
+
+3. BOOK NOW NAVIGATION
+[ ] Click "Book Now" -> Booking flow opens for the selected facility.
+
+4. DIGITAL TWIN DATA
+[ ] The Digital Twin shows actual facility floors and slots (not hardcoded).
+
+5. FLOOR SELECTION
+[ ] Select a different floor -> Only slots for that specific floor appear.
+
+6. SLOT SELECTION
+[ ] Select an available slot (Green) -> Slot becomes visually selected.
+
+7. OCCUPIED SLOT PROTECTION
+[ ] Click an occupied/unavailable slot (Red) -> It cannot be selected.
+
+8. VEHICLE ASSOCIATION
+[ ] Select your vehicle -> The chosen vehicle is associated with the booking.
+
+9. DATE & TIME DURATION
+[ ] Select Date, Start Time, and Duration -> End Time is calculated correctly.
+
+10. PAYMENT - RAZORPAY INTEGRATION
+[ ] Click "Proceed to Payment" -> Razorpay Checkout window opens.
+
+11. PAYMENT VERIFICATION & REDIRECT
+[ ] Complete Razorpay test payment -> Payment is verified by the backend -> Redirects to "My Bookings".
+
+12. MY BOOKINGS PAGE
+[ ] The new confirmed booking appears in your "My Bookings" list.
+
+13. CONFLICT PROTECTION (Optional/Backend Test)
+[ ] Open two browser windows. Try to book the exact same slot at the exact same time. Only one succeeds, the other gets rejected.
+
+================================================================================
+NOTES / FAILED ITEMS:
+================================================================================
+-
+-
+-

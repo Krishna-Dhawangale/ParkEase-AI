@@ -10,7 +10,7 @@ export class ApiClient {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     };
-    const token = localStorage.getItem('parkease-token');
+    const token = sessionStorage.getItem('parkease-token');
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
     }

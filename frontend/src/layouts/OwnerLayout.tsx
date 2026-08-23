@@ -54,7 +54,7 @@ export const OwnerLayout: React.FC = () => {
           </div>
 
           {/* Theme Toggle */}
-          <ThemeToggle compact />
+          <ThemeToggle size="sm" />
 
           {/* Notifications Button */}
           <button className="relative p-2 rounded-xl bg-bg-secondary hover:bg-bg-hover text-txt-secondary transition-colors">

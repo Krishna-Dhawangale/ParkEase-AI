@@ -1,56 +1,52 @@
-import type { TwinBuilderProject } from '../portals/client-admin/digitalTwin/data';
-
-// Simulating a backend database that stores the project per tenant+facility
-const mockDatabase = new Map<string, any>();
+import { ApiClient } from '../lib/api-client';
 
 // Custom event name for same-tab real-time sync
 export const DIGITAL_TWIN_SYNC_EVENT = 'parkease-digital-twin-sync';
 
-/**
- * Build a unique storage key per facility.
- * If no facilityId is provided, falls back to tenant-level (legacy).
- */
-function storageKey(tenantId: string, facilityId?: string): string {
-  if (facilityId) {
-    return `parkease_digital_twin_${tenantId}_${facilityId}`;
-  }
-  return `parkease_digital_twin_${tenantId}`;
-}
-
 export const DigitalTwinService = {
   async getProject(tenantId: string, facilityId?: string): Promise<any | null> {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        const key = storageKey(tenantId, facilityId);
-        const data = mockDatabase.get(key);
-        if (data) {
-          resolve(JSON.parse(JSON.stringify(data)));
-        } else {
-          // Try localStorage fallback
-          const raw = window.localStorage.getItem(key);
-          resolve(raw ? JSON.parse(raw) : null);
-        }
-      }, 300);
-    });
+    if (!facilityId) return null;
+    
+    try {
+      const response = await ApiClient.get<any>(`/facilities/${facilityId}/digital-twin`);
+      if (Object.keys(response).length === 0) return null; // Backend returns {} if no draft
+      return response;
+    } catch (error) {
+      console.warn("Failed to fetch digital twin state:", error);
+      return null;
+    }
   },
 
   async saveProject(tenantId: string, state: any, facilityId?: string): Promise<void> {
-    return new Promise((resolve) => {
-      setTimeout(() => {
-        const key = storageKey(tenantId, facilityId);
-        const json = JSON.stringify(state);
-        mockDatabase.set(key, JSON.parse(json));
-        // Persist to localStorage for page reload survival
-        window.localStorage.setItem(key, json);
+    if (!facilityId) return;
 
-        // Dispatch a custom event so the User Portal (same tab) gets notified instantly
-        window.dispatchEvent(new CustomEvent(DIGITAL_TWIN_SYNC_EVENT, {
-          detail: { key, value: json, tenantId, facilityId }
-        }));
+    try {
+      await ApiClient.post(`/facilities/${facilityId}/digital-twin?publish=false`, state);
 
-        resolve();
-      }, 300);
-    });
+      // Dispatch a custom event so the User Portal (same tab) gets notified instantly
+      window.dispatchEvent(new CustomEvent(DIGITAL_TWIN_SYNC_EVENT, {
+        detail: { value: JSON.stringify(state), tenantId, facilityId }
+      }));
+    } catch (error) {
+      console.error("Failed to save digital twin state:", error);
+      throw error;
+    }
+  },
+  
+  async publishProject(tenantId: string, state: any, facilityId?: string): Promise<void> {
+    if (!facilityId) return;
+
+    try {
+      await ApiClient.post(`/facilities/${facilityId}/digital-twin?publish=true`, state);
+
+      // Dispatch a custom event so the User Portal (same tab) gets notified instantly
+      window.dispatchEvent(new CustomEvent(DIGITAL_TWIN_SYNC_EVENT, {
+        detail: { value: JSON.stringify(state), tenantId, facilityId }
+      }));
+    } catch (error) {
+      console.error("Failed to publish digital twin state:", error);
+      throw error;
+    }
   },
 
   /**
@@ -68,6 +64,5 @@ export const DigitalTwinService = {
       }
     }
     keysToRemove.forEach(k => window.localStorage.removeItem(k));
-    mockDatabase.clear();
   }
 };

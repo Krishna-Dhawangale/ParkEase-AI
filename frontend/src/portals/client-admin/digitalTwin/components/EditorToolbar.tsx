@@ -15,7 +15,7 @@ interface EditorToolbarProps {
   layoutEditMode: boolean;
 }
 
-const toolItems: { id: ToolMode; label: string; icon: React.ElementType; shortcut?: string }[] = [
+const toolItems: { id: ToolMode; label: string; icon: any; shortcut?: string }[] = [
   { id: 'select', label: 'Select', icon: MousePointer2, shortcut: 'V' },
   { id: 'move', label: 'Move', icon: Move, shortcut: 'M' },
   { id: 'wall', label: 'Draw Wall', icon: Box },

@@ -2,8 +2,14 @@ import { initializeApp } from 'firebase/app';
 import { getDatabase, ref, get } from 'firebase/database';
 import fs from 'fs';
 
+import path from 'path';
+import { fileURLToPath } from 'url';
+
 // Manually parse .env
-const env = fs.readFileSync('.env', 'utf-8');
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const envPath = path.join(__dirname, '../backend/.env');
+const env = fs.readFileSync(envPath, 'utf-8');
 env.split('\n').forEach(line => {
   const match = line.match(/^([^=]+)=(.*)$/);
   if (match) process.env[match[1].trim()] = match[2].trim();

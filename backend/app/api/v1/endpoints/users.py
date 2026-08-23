@@ -13,6 +13,38 @@ async def get_users(db: AsyncSession = Depends(get_db)):
     repo = UserRepository(db)
     return await repo.get_all_users()
 
+@router.get("/me", response_model=UserResponse)
+async def get_me(
+    uid: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db)
+):
+    repo = UserRepository(db)
+    user = await repo.get_by_id(uid)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user
+
+@router.patch("/me", response_model=UserResponse)
+async def update_me(
+    data: dict,
+    uid: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db)
+):
+    repo = UserRepository(db)
+    user = await repo.get_by_id(uid)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Allow updating profile fields
+    allowed_fields = ["first_name", "last_name", "phone", "city", "profile_image"]
+    for field in allowed_fields:
+        if field in data:
+            setattr(user, field, data[field])
+            
+    await db.commit()
+    await db.refresh(user)
+    return user
+
 @router.patch("/{user_id}", response_model=UserResponse)
 async def update_user(user_id: str, data: dict, db: AsyncSession = Depends(get_db)):
     repo = UserRepository(db)

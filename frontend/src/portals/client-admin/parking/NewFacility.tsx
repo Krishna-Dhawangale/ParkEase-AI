@@ -1,13 +1,18 @@
 import React, { useState } from 'react';
-import { useJsApiLoader, GoogleMap, MarkerF } from '@react-google-maps/api';
+import { GoogleMap, MarkerF } from '@react-google-maps/api';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore, useTenantStore } from '../../../store';
 import { FacilityService, type SlotCategory } from './facility.service';
 import {
   Building2, MapPin, Clock, Layers, Phone, ChevronLeft,
-  Plus, Minus, AlertCircle, CheckCircle2, Loader2
+  Plus, Minus, AlertCircle, CheckCircle2, Loader2, Search
 } from 'lucide-react';
+import usePlacesAutocomplete, {
+  getGeocode,
+  getLatLng,
+} from 'use-places-autocomplete';
 import { cn } from '../../../lib/utils';
+import { useGoogleMaps } from '../../../providers/GoogleMapsProvider';
 
 const FACILITY_TYPES = [
   'Mall', 'Airport', 'Hospital', 'Hotel', 'University',
@@ -21,7 +26,7 @@ const SLOT_CATEGORIES: { key: SlotCategory; label: string; color: string }[] = [
 ];
 
 // ─── Section header ─────────────────────────────────────────────────────────
-function SectionHeader({ icon: Icon, title, description }: { icon: React.ElementType; title: string; description?: string }) {
+function SectionHeader({ icon: Icon, title, description }: { icon: any; title: string; description?: string }) {
   return (
     <div className="flex items-start gap-3 mb-5">
       <div className="w-8 h-8 rounded-lg bg-brand-50 dark:bg-brand-900/20 text-brand-600 dark:text-brand-400 flex items-center justify-center flex-shrink-0 mt-0.5">
@@ -56,11 +61,61 @@ export default function NewFacility() {
   const navigate = useNavigate();
   const { user } = useAuthStore();
   const { currentTenant } = useTenantStore();
+  const { isLoaded } = useGoogleMaps();
 
-  const { isLoaded } = useJsApiLoader({
-    id: 'google-map-script',
-    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ''
+  const {
+    ready,
+    value: searchValue,
+    suggestions: { status: searchStatus, data: searchData },
+    setValue: setSearchValue,
+    clearSuggestions,
+    init
+  } = usePlacesAutocomplete({
+    requestOptions: {},
+    debounce: 300,
+    initOnMount: false,
   });
+
+  React.useEffect(() => {
+    if (isLoaded) {
+      init();
+    }
+  }, [isLoaded, init]);
+
+  const handlePlaceSelect = async (val: string) => {
+    setSearchValue(val, false);
+    clearSuggestions();
+    
+    try {
+      const results = await getGeocode({ address: val });
+      const { lat, lng } = await getLatLng(results[0]);
+      
+      setLatitude(lat.toFixed(6));
+      setLongitude(lng.toFixed(6));
+      
+      const result = results[0];
+      const addressComponents = result.address_components;
+      
+      const getComp = (type: string) => addressComponents.find(c => c.types.includes(type))?.long_name || '';
+      
+      const foundCity = getComp('locality') || getComp('administrative_area_level_2');
+      const foundState = getComp('administrative_area_level_1');
+      const foundPin = getComp('postal_code');
+      const foundRoute = getComp('route');
+      const foundSubloc = getComp('sublocality');
+      
+      const fallbackAddress = [foundSubloc, foundRoute].filter(Boolean).join(', ') || val.split(',')[0];
+      
+      setAddress(fallbackAddress);
+      if (foundCity) setCity(foundCity);
+      if (foundState) setState(foundState);
+      if (foundPin) setPinCode(foundPin);
+      
+      setSearchValue('', false); // Clear search after picking
+    } catch (error) {
+      console.error('Error auto-filling location', error);
+    }
+  };
 
   // ── Form state ────────────────────────────────────────────────────────────
   const [name, setName] = useState('');
@@ -104,6 +159,12 @@ export default function NewFacility() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    if (!latitude || !longitude) {
+      setError('Please search for a location or pinpoint it on the map to set the exact coordinates.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
 
     if (!name.trim()) { setError('Facility name is required.'); return; }
     if (!type) { setError('Facility type is required.'); return; }
@@ -219,6 +280,40 @@ export default function NewFacility() {
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-5">
           <SectionHeader icon={MapPin} title="Location" description="Physical address of the parking facility" />
           <div className="space-y-4">
+            <div className="relative mb-6">
+              <label className="block text-xs font-semibold text-brand-600 dark:text-brand-400 mb-1.5">
+                Search Location to Auto-fill
+              </label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="e.g. VR Mall Nagpur..."
+                  value={searchValue}
+                  onChange={(e) => setSearchValue(e.target.value)}
+                  disabled={!ready}
+                  className={`${inputCls} pl-9 border-brand-200 dark:border-brand-900/30 bg-brand-50/30 dark:bg-brand-900/10 focus:ring-brand-500`}
+                />
+              </div>
+              {searchStatus === 'OK' && (
+                <div className="absolute z-50 w-full mt-1 bg-white dark:bg-slate-900 rounded-lg shadow-xl border border-slate-200 dark:border-slate-800 max-h-60 overflow-y-auto">
+                  {searchData.map(({ place_id, description, structured_formatting: { main_text, secondary_text } }) => (
+                    <button
+                      key={place_id}
+                      type="button"
+                      onClick={() => handlePlaceSelect(description)}
+                      className="w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors border-b border-slate-100 dark:border-slate-800 last:border-0"
+                    >
+                      <div className="font-medium text-slate-900 dark:text-white text-sm">{main_text}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate">{secondary_text}</div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            
+            <div className="border-t border-slate-100 dark:border-slate-800 pt-4" />
+
             <Field label="Street Address" required>
               <input type="text" value={address} onChange={e => setAddress(e.target.value)} placeholder="123 MG Road, Andheri West" className={inputCls} required />
             </Field>
@@ -235,10 +330,10 @@ export default function NewFacility() {
             </Field>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label="Latitude" required>
-                <input type="text" value={latitude} onChange={e => setLatitude(e.target.value)} placeholder="19.0760" className={inputCls} required />
+                <input type="text" value={latitude} readOnly placeholder="19.0760" className={`${inputCls} bg-slate-50 dark:bg-slate-900 cursor-not-allowed text-slate-500`} required />
               </Field>
               <Field label="Longitude" required>
-                <input type="text" value={longitude} onChange={e => setLongitude(e.target.value)} placeholder="72.8777" className={inputCls} required />
+                <input type="text" value={longitude} readOnly placeholder="72.8777" className={`${inputCls} bg-slate-50 dark:bg-slate-900 cursor-not-allowed text-slate-500`} required />
               </Field>
             </div>
             

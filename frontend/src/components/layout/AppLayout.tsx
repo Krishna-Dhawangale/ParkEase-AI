@@ -13,7 +13,7 @@ import { ThemeToggle } from '../ui/ThemeToggle';
 import React from 'react';
 
 type NavItem = {
-  icon: React.ElementType;
+  icon: any;
   label: string;
   path: string;
   badge?: string;

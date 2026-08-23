@@ -5,7 +5,7 @@ import logging
 
 from app.core.config import settings
 from app.core.database import engine, Base, AsyncSessionLocal
-from app.api.v1.endpoints import auth, facilities, ws, tenants, users, bookings, slots
+from app.api.v1.endpoints import auth, facilities, ws, tenants, users, bookings, slots, vehicles, payments
 from app.repositories.booking_repository import BookingRepository
 
 logging.basicConfig(
@@ -44,6 +44,8 @@ async def lifespan(app: FastAPI):
     logger.info("Shutting down database engine...")
     await engine.dispose()
 
+
+
 app = FastAPI(
     title=settings.PROJECT_NAME,
     version=settings.VERSION,
@@ -58,6 +60,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["*"],
 )
 
 # Include Routers
@@ -67,6 +70,8 @@ app.include_router(tenants.router, prefix=f"{settings.API_V1_STR}/tenants", tags
 app.include_router(users.router, prefix=f"{settings.API_V1_STR}/users", tags=["Users"])
 app.include_router(bookings.router, prefix=f"{settings.API_V1_STR}/bookings", tags=["Bookings"])
 app.include_router(slots.router, prefix=f"{settings.API_V1_STR}/slots", tags=["Slots"])
+app.include_router(vehicles.router, prefix=f"{settings.API_V1_STR}/vehicles", tags=["Vehicles"])
+app.include_router(payments.router, prefix=f"{settings.API_V1_STR}/payments", tags=["Payments"])
 app.include_router(ws.router, tags=["WebSockets"])
 
 @app.get("/health", tags=["Health Check"])

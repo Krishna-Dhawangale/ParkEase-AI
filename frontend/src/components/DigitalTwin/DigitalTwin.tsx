@@ -1,22 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { useDigitalTwinStore } from './store';
 import { DigitalTwinEngine } from './DigitalTwinEngine';
-import { Search, Filter, Layers, Video, Map, Info, Maximize, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Search, Layers, Map, CheckCircle2, AlertCircle } from 'lucide-react';
 import { WebSocketProvider } from './WebSocketProvider';
 import { RightPanel } from './RightPanel';
 
 export function DigitalTwinContent() {
-  const setLayout = useDigitalTwinStore((state) => state.setLayout);
-  const layout = useDigitalTwinStore((state) => state.layout);
+  const project = useDigitalTwinStore((state) => state.project);
+  const activeFloorId = useDigitalTwinStore((state) => state.activeFloorId);
   const viewMode = useDigitalTwinStore((state) => state.viewMode);
   const setViewMode = useDigitalTwinStore((state) => state.setViewMode);
   const setCameraTarget = useDigitalTwinStore((state) => state.setCameraTarget);
-  const filters = useDigitalTwinStore((state) => state.filters);
-  const toggleFilter = useDigitalTwinStore((state) => state.toggleFilter);
-  const layers = useDigitalTwinStore((state) => state.layers);
-  const toggleLayer = useDigitalTwinStore((state) => state.toggleLayer);
   const liveData = useDigitalTwinStore((state) => state.liveData);
-  const updateLiveData = useDigitalTwinStore((state) => state.updateLiveData);
 
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -28,34 +23,36 @@ export function DigitalTwinContent() {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    const slot = layout?.parkingSlots.find(s => s.id.toLowerCase() === searchQuery.toLowerCase());
+    if (!project) return;
+    const activeFloor = project.floors.find((f: any) => f.id === activeFloorId) || project.floors[0];
+    if (!activeFloor) return;
+
+    const slot = activeFloor.objects.find((s: any) => s.id.toLowerCase() === searchQuery.toLowerCase() || s.name?.toLowerCase() === searchQuery.toLowerCase());
     if (slot) {
-      setCameraTarget([slot.position[0], slot.position[1], slot.position[2]]);
+      setCameraTarget([slot.x, slot.y, 0]); // Not used for 2D pan/zoom currently, but keeping it
     }
   };
 
-  const handlePresetCamera = (preset: 'Isometric' | '2D' | 'Entry') => {
-    if (preset === '2D') setViewMode('2D');
-    else if (preset === 'Isometric') setViewMode('3D');
-    else if (preset === 'Entry') {
-      const entry = layout?.gates.find(g => g.type === 'Entry');
-      if (entry) setCameraTarget([entry.position[0], entry.position[1], entry.position[2]]);
-    }
+  const handlePresetCamera = (preset: '2D' | 'Entry') => {
+    // Top down is the only view. We can use setCameraTarget for pan eventually if we link it to the DigitalTwinEngine.
   };
 
-  if (!layout) return <div className="flex h-full items-center justify-center text-white font-inter">Initializing Digital Twin Workspace...</div>;
+  if (!project) return <div className="flex h-full items-center justify-center text-white font-inter">Initializing Digital Twin Workspace...</div>;
 
-  const totalSlots = layout.parkingSlots.length;
+  const activeFloor = project.floors.find((f: any) => f.id === activeFloorId) || project.floors[0];
+  const allSlots = activeFloor?.objects.filter((o: any) => o.type.includes('slot')) || [];
+  
+  const totalSlots = allSlots.length;
   const occupiedCount = Object.values(liveData).filter(d => d.status === 'Occupied').length;
   const availableCount = Object.values(liveData).filter(d => d.status === 'Available' || d.status === 'EV').length;
 
-  const isEmpty = totalSlots === 0 && layout.roads.length === 0 && layout.gates.length === 0;
+  const isEmpty = totalSlots === 0 && !activeFloor?.objects.find((o: any) => o.type === 'road') && !activeFloor?.objects.find((o: any) => o.type.includes('gate'));
 
   return (
     <div className="relative w-full h-full bg-[#070B17] overflow-hidden font-inter text-slate-200">
       
-      {/* --- Core 3D Engine --- */}
-      <div className="absolute inset-0 z-0">
+      {/* --- Core 2D Engine --- */}
+      <div className="absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-slate-900 via-[#070B17] to-[#04060d]">
         <DigitalTwinEngine />
       </div>
 
@@ -101,10 +98,7 @@ export function DigitalTwinContent() {
 
         {/* Camera Controls */}
         <div className="flex bg-[#0F172A]/80 backdrop-blur-md border border-white/10 rounded-xl p-1 pointer-events-auto shadow-2xl">
-          <button onClick={() => handlePresetCamera('Isometric')} className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${viewMode === '3D' ? 'bg-[#8B5CF6] text-white' : 'text-slate-400 hover:text-white'}`}>3D Iso</button>
-          <button onClick={() => handlePresetCamera('2D')} className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${viewMode === '2D' ? 'bg-[#8B5CF6] text-white' : 'text-slate-400 hover:text-white'}`}>2D Top</button>
-          <div className="w-px bg-white/10 mx-1" />
-          <button onClick={() => handlePresetCamera('Entry')} className="px-4 py-2 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition-all">Focus Entry</button>
+          <button className={`px-4 py-2 rounded-lg text-xs font-bold transition-all bg-[#8B5CF6] text-white`}>2D Top</button>
         </div>
       </div>
 
@@ -129,22 +123,8 @@ export function DigitalTwinContent() {
         </div>
       </div>
 
-      {/* --- Legend & Minimap Container (Bottom Right) --- */}
+      {/* --- Legend Container (Bottom Right) --- */}
       <div className="absolute bottom-8 right-8 z-10 flex flex-col items-end gap-4 pointer-events-none">
-        
-        {/* Small Minimap */}
-        <div className="w-48 h-32 bg-[#0F172A]/90 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden relative pointer-events-auto cursor-pointer" onClick={() => handlePresetCamera('2D')}>
-           <div className="absolute top-2 left-2 z-10 flex items-center gap-1.5 bg-black/50 px-2 py-1 rounded text-[10px] font-bold text-slate-300 backdrop-blur-sm border border-white/10">
-             <Map className="w-3 h-3" /> MAP
-           </div>
-           {/* Abstract minimap layout */}
-           <div className="absolute inset-0 p-4 flex flex-col justify-center gap-1 opacity-50">
-             <div className="h-1.5 w-full bg-[#1E293B] rounded-full" />
-             <div className="h-1.5 w-full bg-[#1E293B] rounded-full" />
-             <div className="h-1.5 w-full bg-[#1E293B] rounded-full" />
-             <div className="h-1.5 w-3/4 bg-[#1E293B] rounded-full self-end" />
-           </div>
-        </div>
 
         {/* Legend */}
         <div className="bg-[#0F172A]/90 backdrop-blur-xl border border-white/10 p-4 rounded-2xl shadow-2xl flex items-center gap-4 text-xs font-semibold">

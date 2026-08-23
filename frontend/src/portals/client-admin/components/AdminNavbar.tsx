@@ -61,12 +61,11 @@ const AdminNavbar = () => {
   const { theme, toggleTheme } = useThemeStore();
   const { isConnected, isReconnecting } = useWebSocketStore();
   const { user, logout } = useAuthStore();
-  const { currentTenant } = useTenantStore();
+  const { currentTenant, activeFacility, setActiveFacility } = useTenantStore();
   const location = useLocation();
   const navigate = useNavigate();
 
   const [facilities, setFacilities] = useState<ClientFacility[]>([]);
-  const [activeFacility, setActiveFacility] = useState<ClientFacility | null>(null);
 
   const tenantId = user?.tenantId || currentTenant?.id;
 

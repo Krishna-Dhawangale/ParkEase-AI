@@ -326,8 +326,31 @@ export const SuperAdminService = {
   },
 
   async getOrganization(id: string): Promise<Organization | null> {
-    await delay(150);
-    return store.organizations.get(id) ?? null;
+    try {
+      const { ApiClient } = await import('../../../lib/api-client');
+      const tenant = await ApiClient.get<any>(`/tenants/${id}`);
+      return {
+        id: tenant.id,
+        name: tenant.name,
+        businessName: tenant.name,
+        type: tenant.type || 'ENTERPRISE',
+        status: tenant.status === 'ACTIVE' ? 'ACTIVE' : 'ONBOARDING',
+        primaryContact: {
+          name: 'Admin User',
+          email: tenant.contact_email || '',
+          phone: tenant.contact_phone || ''
+        },
+        address: { street: '', city: '', state: '', pinCode: '', country: '' },
+        facilityCount: tenant.facilities || 0,
+        planId: tenant.plan_id || 'basic',
+        subscriptionId: null,
+        createdAt: tenant.created_at || new Date().toISOString(),
+        updatedAt: tenant.updated_at || new Date().toISOString()
+      } as Organization;
+    } catch (err) {
+      console.warn('[getOrganization] Backend unavailable, using local mock data');
+      return store.organizations.get(id) ?? null;
+    }
   },
 
   async createOrganization(payload: CreateOrganizationPayload): Promise<{ organization: Organization; clientAdmin: ClientAdmin; subscription: Subscription; temporaryPassword: string }> {
@@ -763,17 +786,59 @@ export const SuperAdminService = {
   // ─── Facilities ─────────────────────────────────────────────────────────
 
   async getFacilities(params: PaginationParams & { status?: string; organizationId?: string; type?: string }): Promise<PaginatedResponse<SAFacility>> {
-    await delay();
-    let items = Array.from(store.facilities.values());
-    if (params.search) {
-      const q = params.search.toLowerCase();
-      items = items.filter(f => f.name.toLowerCase().includes(q) || f.organizationName.toLowerCase().includes(q) || f.city.toLowerCase().includes(q));
+    try {
+      const { ApiClient } = await import('../../../lib/api-client');
+      const facilities: any[] = await ApiClient.get('/facilities/');
+      const tenants: any[] = await ApiClient.get('/tenants/');
+      
+      let items: SAFacility[] = facilities
+        .filter(f => ['LIVE', 'SUSPENDED'].includes(f.status))
+        .map(f => ({
+          id: f.id,
+          name: f.name,
+          organizationId: f.tenant_id,
+          organizationName: tenants.find(t => t.id === f.tenant_id)?.name || 'Unknown Organization',
+          city: f.city || 'Unknown',
+          state: f.state || 'Unknown',
+          type: f.type || 'COMMERCIAL',
+          approvalStatus: f.status,
+          capacity: f.capacity || 0,
+          currentOccupancy: 0,
+          floors: f.floors || 1,
+          slots: f.capacity || 0,
+          digitalTwinStatus: 'SYNCED',
+          deviceHealth: 'HEALTHY',
+          bookingsToday: 0,
+          submittedAt: f.created_at || new Date().toISOString(),
+          approvedAt: f.updated_at || new Date().toISOString(),
+          createdAt: f.created_at || new Date().toISOString(),
+          updatedAt: f.updated_at || new Date().toISOString(),
+          pricingConfigured: true,
+          entryExitConfigured: true
+        }));
+        
+      if (params.search) {
+        const q = params.search.toLowerCase();
+        items = items.filter(f => f.name.toLowerCase().includes(q) || f.organizationName.toLowerCase().includes(q) || f.city.toLowerCase().includes(q));
+      }
+      if (params.status) items = items.filter(f => f.approvalStatus === params.status);
+      if (params.organizationId) items = items.filter(f => f.organizationId === params.organizationId);
+      if (params.type) items = items.filter(f => f.type === params.type);
+      items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      return paginate(items, params);
+    } catch (err) {
+      console.warn('[getFacilities] Backend unavailable, using local mock data');
+      let items = Array.from(store.facilities.values()).filter(f => ['LIVE', 'SUSPENDED'].includes(f.approvalStatus));
+      if (params.search) {
+        const q = params.search.toLowerCase();
+        items = items.filter(f => f.name.toLowerCase().includes(q) || f.organizationName.toLowerCase().includes(q) || f.city.toLowerCase().includes(q));
+      }
+      if (params.status) items = items.filter(f => f.approvalStatus === params.status);
+      if (params.organizationId) items = items.filter(f => f.organizationId === params.organizationId);
+      if (params.type) items = items.filter(f => f.type === params.type);
+      items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      return paginate(items, params);
     }
-    if (params.status) items = items.filter(f => f.approvalStatus === params.status);
-    if (params.organizationId) items = items.filter(f => f.organizationId === params.organizationId);
-    if (params.type) items = items.filter(f => f.type === params.type);
-    items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    return paginate(items, params);
   },
 
   async getFacility(id: string): Promise<SAFacility | null> {
@@ -791,6 +856,46 @@ export const SuperAdminService = {
 
   subscribeToFacilityApprovals(params: PaginationParams & { status?: string }, callback: (res: PaginatedResponse<SAFacility>) => void): () => void {
     const fetchApprovals = async () => {
+      // Always check localStorage for client-synced facilities
+      let localItems: SAFacility[] = [];
+      try {
+        const rawSA = localStorage.getItem(keys.facilities);
+        if (rawSA) {
+          const parsed = JSON.parse(rawSA);
+          parsed.forEach((item: any) => store.facilities.set(item.id, item));
+        }
+        // Also check client portal's facility storage
+        const rawClient = localStorage.getItem('parkease_mock_client_facilities');
+        if (rawClient) {
+          const clientFacs: any[] = JSON.parse(rawClient);
+          localItems = clientFacs
+            .filter(f => ['PENDING_APPROVAL', 'CHANGES_REQUESTED', 'APPROVED', 'DRAFT'].includes(f.status))
+            .map(f => ({
+              id: f.id,
+              name: f.name,
+              organizationId: f.tenantId,
+              organizationName: 'Client Organization',
+              city: f.city || 'Unknown',
+              state: f.state || 'Unknown',
+              type: f.type || 'COMMERCIAL',
+              approvalStatus: f.status === 'PENDING_APPROVAL' ? 'UNDER_REVIEW' : f.status,
+              capacity: f.totalCapacity || 0,
+              currentOccupancy: 0,
+              floors: f.floors || 1,
+              slots: f.totalCapacity || 0,
+              digitalTwinStatus: 'NOT_CONFIGURED',
+              deviceHealth: 'NO_DEVICES',
+              bookingsToday: 0,
+              submittedAt: f.status === 'PENDING_APPROVAL' ? f.updatedAt : null,
+              approvedAt: null,
+              createdAt: f.createdAt || new Date().toISOString(),
+              updatedAt: f.updatedAt || new Date().toISOString(),
+              pricingConfigured: f.pricingConfigured || false,
+              entryExitConfigured: false
+            }));
+        }
+      } catch {}
+
       try {
         const { ApiClient } = await import('../../../lib/api-client');
         const facilities: any[] = await ApiClient.get('/facilities/');
@@ -821,6 +926,14 @@ export const SuperAdminService = {
             pricingConfigured: f.pricingConfigured || false,
             entryExitConfigured: false
           }));
+
+        // Merge local-only facilities (not in backend) into results
+        const backendIds = new Set(items.map(i => i.id));
+        for (const li of localItems) {
+          if (!backendIds.has(li.id)) {
+            items.push(li);
+          }
+        }
 
         if (params.status) {
           items = items.filter(f => f.approvalStatus === params.status);
@@ -886,8 +999,28 @@ export const SuperAdminService = {
     };
 
     fetchApprovals();
-    const interval = setInterval(fetchApprovals, 5000);
-    return () => clearInterval(interval);
+    
+    const wsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8000/ws';
+    const ws = new WebSocket(wsUrl);
+    
+    ws.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === 'FACILITY_UPDATED') {
+          fetchApprovals();
+        }
+      } catch (e) {
+        console.error('Failed to parse WebSocket message', e);
+      }
+    };
+    
+    ws.onerror = (error) => {
+      console.warn('Super Admin WebSocket error:', error);
+    };
+
+    return () => {
+      ws.close();
+    };
   },
 
   async approveFacility(id: string, comment?: string): Promise<SAFacility | null> {
@@ -898,6 +1031,20 @@ export const SuperAdminService = {
     } catch (e) {
       console.warn('[approveFacility] Backend unavailable, updating locally');
     }
+    
+    // Sync to client portal's localStorage
+    try {
+      const rawClient = localStorage.getItem('parkease_mock_client_facilities');
+      if (rawClient) {
+        const clientFacs: any[] = JSON.parse(rawClient);
+        const idx = clientFacs.findIndex((f: any) => f.id === id);
+        if (idx >= 0) {
+          clientFacs[idx].status = 'APPROVED';
+          clientFacs[idx].updatedAt = now();
+          localStorage.setItem('parkease_mock_client_facilities', JSON.stringify(clientFacs));
+        }
+      }
+    } catch {}
     
     const f = store.facilities.get(id);
     if (f) {
@@ -917,6 +1064,27 @@ export const SuperAdminService = {
 
   async requestFacilityChanges(id: string, comment: string): Promise<SAFacility | null> {
     await delay(400);
+    try {
+      const { ApiClient } = await import('../../../lib/api-client');
+      await ApiClient.patch(`/facilities/${id}`, { status: 'CHANGES_REQUESTED' });
+    } catch (e) {
+      console.warn('[requestFacilityChanges] Backend unavailable, updating locally');
+    }
+    
+    // Sync to client portal's localStorage
+    try {
+      const rawClient = localStorage.getItem('parkease_mock_client_facilities');
+      if (rawClient) {
+        const clientFacs: any[] = JSON.parse(rawClient);
+        const idx = clientFacs.findIndex((f: any) => f.id === id);
+        if (idx >= 0) {
+          clientFacs[idx].status = 'CHANGES_REQUESTED';
+          clientFacs[idx].updatedAt = now();
+          localStorage.setItem('parkease_mock_client_facilities', JSON.stringify(clientFacs));
+        }
+      }
+    } catch {}
+    
     const f = store.facilities.get(id);
     if (!f) return null;
     
@@ -935,6 +1103,27 @@ export const SuperAdminService = {
 
   async rejectFacility(id: string, reason: string): Promise<SAFacility | null> {
     await delay(400);
+    try {
+      const { ApiClient } = await import('../../../lib/api-client');
+      await ApiClient.patch(`/facilities/${id}`, { status: 'REJECTED' });
+    } catch (e) {
+      console.warn('[rejectFacility] Backend unavailable, updating locally');
+    }
+    
+    // Sync to client portal's localStorage
+    try {
+      const rawClient = localStorage.getItem('parkease_mock_client_facilities');
+      if (rawClient) {
+        const clientFacs: any[] = JSON.parse(rawClient);
+        const idx = clientFacs.findIndex((f: any) => f.id === id);
+        if (idx >= 0) {
+          clientFacs[idx].status = 'REJECTED';
+          clientFacs[idx].updatedAt = now();
+          localStorage.setItem('parkease_mock_client_facilities', JSON.stringify(clientFacs));
+        }
+      }
+    } catch {}
+    
     const f = store.facilities.get(id);
     if (!f) return null;
     

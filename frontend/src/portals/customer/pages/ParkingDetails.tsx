@@ -7,24 +7,52 @@ import {
 import { Button } from '../../../components/ui/Button';
 import { Badge } from '../../../components/ui/Badge';
 import { GlowingCard } from '../../../components/ui/GlowingCard';
-import { useJsApiLoader, GoogleMap, MarkerF, DirectionsRenderer, PolylineF } from '@react-google-maps/api';
+import { GoogleMap, MarkerF, DirectionsRenderer, PolylineF } from '@react-google-maps/api';
 import { RevealTransition } from '../../../components/motion/RevealTransition';
 import { ref, get, child } from 'firebase/database';
 import { db } from '../../../lib/firebase';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useGoogleMaps } from '../../../providers/GoogleMapsProvider';
+import { SlotService } from '../../../services/slot.service';
+import type { SlotWithAvailability } from '../../../types/models';
 
 export function ParkingDetails() {
   const navigate = useNavigate();
   const { id } = useParams();
 
   const [isDigitalTwinOpen, setIsDigitalTwinOpen] = useState(false);
-  const [selectedFloor, setSelectedFloor] = useState('Basement B1');
+  const [selectedFloor, setSelectedFloor] = useState<string>('');
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  const [slots, setSlots] = useState<SlotWithAvailability[]>([]);
+  const [availableFloors, setAvailableFloors] = useState<string[]>([]);
 
-  const { isLoaded } = useJsApiLoader({
-    id: 'google-map-script',
-    googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ''
-  });
+  const { isLoaded } = useGoogleMaps();
+
+  useEffect(() => {
+    if (isDigitalTwinOpen && id) {
+      const fetchSlots = async () => {
+        try {
+          const start = new Date();
+          const end = new Date(start.getTime() + 2 * 60 * 60 * 1000); // +2 hours default
+          const fetchedSlots = await SlotService.getAvailableSlots({
+            facility_id: id,
+            start_time: start.toISOString(),
+            end_time: end.toISOString()
+          });
+          setSlots(fetchedSlots);
+          
+          const floors = Array.from(new Set(fetchedSlots.map(s => s.floorName).filter(Boolean)));
+          setAvailableFloors(floors);
+          if (floors.length > 0 && !selectedFloor) {
+            setSelectedFloor(floors[0]);
+          }
+        } catch (e) {
+          console.error("Failed to fetch slots for twin", e);
+        }
+      };
+      fetchSlots();
+    }
+  }, [isDigitalTwinOpen, id]);
 
   const [facility, setFacility] = useState<any>(null);
   const [userLocation, setUserLocation] = useState<google.maps.LatLngLiteral | null>(null);
@@ -544,7 +572,7 @@ export function ParkingDetails() {
                 <div className="flex items-center gap-3">
                   {/* Floor Level Selector */}
                   <div className="flex bg-gray-100 p-1 rounded-xl border border-gray-200">
-                    {['Basement B1', 'Ground Floor', 'Level P1'].map(floor => (
+                    {availableFloors.length > 0 ? availableFloors.map(floor => (
                       <button
                         key={floor}
                         onClick={() => setSelectedFloor(floor)}
@@ -556,7 +584,9 @@ export function ParkingDetails() {
                       >
                         {floor}
                       </button>
-                    ))}
+                    )) : (
+                      <span className="px-3 py-1 text-xs text-gray-400 font-semibold">Loading...</span>
+                    )}
                   </div>
 
                   <button
@@ -613,12 +643,11 @@ export function ParkingDetails() {
 
                   {/* Slot Grid */}
                   <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-8 gap-3 my-4">
-                    {Array.from({ length: 24 }).map((_, idx) => {
-                      const slotId = `${selectedFloor === 'Basement B1' ? 'A' : selectedFloor === 'Ground Floor' ? 'G' : 'P'}-${(idx + 1).toString().padStart(2, '0')}`;
-                      const isOccupied = [2, 5, 8, 11, 14, 19, 21].includes(idx);
-                      const isEv = [3, 4, 12].includes(idx);
-                      const isAiRec = idx === 6;
-                      const isSelected = selectedSlot === slotId;
+                    {slots.filter(s => s.floorName === selectedFloor).map((slot, idx) => {
+                      const isOccupied = !slot.isBookable || slot.status === 'MAINTENANCE';
+                      const isEv = slot.type === 'EV';
+                      const isAiRec = !isOccupied && idx === 6; // Just keeping an arbitrary UI spark for "AI Best"
+                      const isSelected = selectedSlot === slot.id;
 
                       let bgClass = 'bg-emerald-500/20 border-emerald-500 text-emerald-300 hover:bg-emerald-500/30';
                       if (isOccupied) bgClass = 'bg-gray-800 border-gray-700 text-gray-500 cursor-not-allowed';
@@ -629,12 +658,12 @@ export function ParkingDetails() {
 
                       return (
                         <button
-                          key={slotId}
+                          key={slot.id}
                           disabled={isOccupied}
-                          onClick={() => setSelectedSlot(slotId)}
+                          onClick={() => setSelectedSlot(slot.id)}
                           className={`p-3 rounded-2xl border text-center transition-all flex flex-col items-center justify-between min-h-[85px] relative group ${bgClass}`}
                         >
-                          <span className="text-[10px] font-mono opacity-75">{slotId}</span>
+                          <span className="text-[10px] font-mono opacity-75">{slot.name}</span>
                           
                           {isOccupied ? (
                             <Car className="w-5 h-5 opacity-40 my-1" />

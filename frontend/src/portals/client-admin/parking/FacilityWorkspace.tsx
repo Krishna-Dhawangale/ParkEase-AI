@@ -32,7 +32,7 @@ export default function FacilityWorkspace() {
     if (!tenantId || !id) return;
     
     setLoading(true);
-    FacilityService.subscribeToFacility(tenantId, id, (fac) => {
+    const unsubscribe = FacilityService.subscribeToFacility(tenantId, id, (fac) => {
       if (fac) {
         setFacility(fac);
         setLoading(false);
@@ -40,6 +40,8 @@ export default function FacilityWorkspace() {
         navigate('/admin/parking');
       }
     });
+    
+    return () => unsubscribe();
   }, [tenantId, id, navigate]);
 
   if (loading) {
@@ -274,7 +276,7 @@ export default function FacilityWorkspace() {
                        </div>
                        <div>
                          <dt className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Capacity</dt>
-                         <dd className="text-sm text-slate-900 dark:text-white">{facility.totalCapacity} slots across {facility.floors} floors</dd>
+                         <dd className="text-sm text-slate-900 dark:text-white">{facility.totalCapacity} slots across {facility.floors?.length || 0} floors</dd>
                        </div>
                        <div className="col-span-2">
                          <dt className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Description</dt>
@@ -302,15 +304,15 @@ export default function FacilityWorkspace() {
                    <dl className="space-y-4">
                      <div>
                        <dt className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Manager</dt>
-                       <dd className="text-sm text-slate-900 dark:text-white">{facility.contact.managerName || 'Not specified'}</dd>
+                       <dd className="text-sm text-slate-900 dark:text-white">{facility.contact?.managerName || 'Not specified'}</dd>
                      </div>
                      <div>
                        <dt className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Phone</dt>
-                       <dd className="text-sm text-slate-900 dark:text-white">{facility.contact.phone || 'Not specified'}</dd>
+                       <dd className="text-sm text-slate-900 dark:text-white">{facility.contact?.phone || 'Not specified'}</dd>
                      </div>
                      <div>
                        <dt className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Email</dt>
-                       <dd className="text-sm text-slate-900 dark:text-white">{facility.contact.email || 'Not specified'}</dd>
+                       <dd className="text-sm text-slate-900 dark:text-white">{facility.contact?.email || 'Not specified'}</dd>
                      </div>
                    </dl>
                  </div>

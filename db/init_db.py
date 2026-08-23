@@ -4,7 +4,7 @@ import glob
 from pathlib import Path
 
 # Try loading env vars from root .env
-env_file = Path(__file__).resolve().parent.parent / '.env'
+env_file = Path(__file__).resolve().parent.parent / 'backend' / '.env'
 if env_file.exists():
     with open(env_file, 'r', encoding='utf-8') as f:
         for line in f:

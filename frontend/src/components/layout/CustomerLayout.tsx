@@ -3,14 +3,22 @@ import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { 
   Home, Search, Calendar, Box, Wallet, Car, Activity, CreditCard,
   User, HelpCircle, Settings, LogOut, Bell, Moon, ChevronDown,
-  LayoutGrid, Menu, X
+  LayoutGrid, Menu, X, MapPin, Navigation
 } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { useAuthStore } from '../../store';
+import { useAuthStore, useLocationStore } from '../../store';
+import { LocationSelector } from './LocationSelector';
+import { LocationManualModal } from './LocationManualModal';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { motion, AnimatePresence } from 'framer-motion';
+import usePlacesAutocomplete, {
+  getGeocode,
+  getLatLng,
+} from 'use-places-autocomplete';
+import { useGoogleMaps } from '../../providers/GoogleMapsProvider';
+import { VehicleService } from '../../services/vehicle.service';
 
 const navItems = [
   { name: 'Find Parking', icon: Search, path: '/customer/search' },
@@ -26,7 +34,110 @@ export function CustomerLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { logout, user } = useAuthStore();
+  const { location: storeLoc, setManualLocation, checkPermissionSilently, requestGeolocation, isLoading, permissionStatus, setSearchDestination, clearSearchDestination, checkSessionExpiry } = useLocationStore();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
+  const [hasVehicles, setHasVehicles] = useState(false);
+  
+  const { isLoaded } = useGoogleMaps();
+
+  React.useEffect(() => {
+    const fetchVehicles = async () => {
+      try {
+        const vehicles = await VehicleService.getVehicles();
+        setHasVehicles(vehicles.length > 0);
+      } catch (e) {
+        // ignore
+      }
+    };
+    if (user) {
+      fetchVehicles();
+    }
+  }, [user]);
+
+  const profileCompletion = React.useMemo(() => {
+    let completed = 0;
+    const total = 6;
+    if (user?.firstName || user?.lastName) completed++;
+    if (user?.email) completed++;
+    if (user?.phone) completed++;
+    if (user?.city) completed++;
+    if (user?.profileImage) completed++;
+    if (hasVehicles) completed++;
+    return Math.round((completed / total) * 100);
+  }, [user, hasVehicles]);
+
+  const requestOptions = React.useMemo(() => {
+    const opts: any = {
+      componentRestrictions: { country: 'in' },
+    };
+
+    if (storeLoc?.latitude && storeLoc?.longitude) {
+      opts.locationBias = {
+        radius: 50000, 
+        center: { lat: storeLoc.latitude, lng: storeLoc.longitude }
+      };
+    }
+    return opts;
+  }, [storeLoc?.latitude, storeLoc?.longitude]);
+
+  const {
+    ready,
+    value,
+    suggestions: { status, data, loading },
+    setValue,
+    clearSuggestions,
+    init,
+  } = usePlacesAutocomplete({
+    requestOptions,
+    debounce: 300,
+    initOnMount: false,
+  });
+
+  React.useEffect(() => {
+    if (isLoaded) {
+      init();
+    }
+  }, [isLoaded, init]);
+  
+  const handleSelect = async (description: string) => {
+    setValue(description, false);
+    clearSuggestions();
+    setIsDropdownOpen(false);
+
+    try {
+      const results = await getGeocode({ address: description });
+      const { lat, lng } = await getLatLng(results[0]);
+      
+      const name = description.split(',')[0];
+      setSearchDestination(name, description, lat, lng);
+      
+      // Navigate to search if not already there
+      if (location.pathname !== '/customer/search') {
+        navigate('/customer/search');
+      }
+    } catch (error) {
+      console.error('Error getting geocode: ', error);
+    }
+  };
+  
+  const handleUseCurrentLocation = async () => {
+    setIsDropdownOpen(false);
+    try {
+      await requestGeolocation();
+      if (location.pathname !== '/customer/search') {
+        navigate('/customer/search');
+      }
+    } catch (e) {
+      // Error handled by store
+    }
+  };
+
+  React.useEffect(() => {
+    checkSessionExpiry(12 * 60 * 60 * 1000); // 12 hours session
+    checkPermissionSilently();
+  }, [checkPermissionSilently, checkSessionExpiry]);
 
   const handleLogout = () => {
     logout();
@@ -141,27 +252,123 @@ export function CustomerLayout() {
               <Menu className="w-6 h-6" />
             </button>
 
-            <button className="hidden sm:flex items-center gap-2 px-3 py-2 rounded-lg border border-gray-200 dark:border-[#232A45] bg-white dark:bg-[#111628] text-sm font-medium hover:bg-gray-50 dark:hover:bg-[#1B2345] text-gray-700 dark:text-slate-200 transition-colors shrink-0">
-              <Box className="w-4 h-4 text-gray-500 dark:text-[#A1A6C4]" />
-              <span className="hidden md:inline">User Portal</span>
-              <ChevronDown className="w-4 h-4 text-gray-400 dark:text-[#A1A6C4]" />
-            </button>
+
+            <LocationSelector />
             
-            <div className="relative w-full max-w-md hidden md:block group ml-4">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+            <form 
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (value.trim()) {
+                  // If they just hit enter without selecting, you might want to pick the first result.
+                  // For now, let's just trigger selection of whatever is typed.
+                  if (data && data.length > 0) {
+                    handleSelect(data[0].description);
+                  } else {
+                    // Fallback
+                    handleSelect(value.trim());
+                  }
+                }
+              }}
+              className="relative w-full max-w-md hidden md:block group ml-4"
+            >
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none z-10">
                 <Search className="h-[18px] w-[18px] text-gray-400 dark:text-[#A1A6C4] group-focus-within:text-black dark:group-focus-within:text-white transition-colors" strokeWidth={2} />
               </div>
               <input
                 type="text"
-                placeholder="Search parking lots, locations..."
+                value={value}
+                onChange={(e) => {
+                  setValue(e.target.value);
+                  if (e.target.value.trim() === '') {
+                    clearSearchDestination();
+                  }
+                  setIsDropdownOpen(true);
+                }}
+                onFocus={() => setIsDropdownOpen(true)}
+                disabled={!ready}
+                placeholder="Enter your destination or search nearby parking"
                 className="block w-full pl-10 pr-[88px] py-2.5 border border-gray-200 dark:border-[#232A45] rounded-full leading-5 bg-gray-50/50 dark:bg-[#111628] text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-black/5 dark:focus:ring-purple-500/20 focus:border-gray-300 dark:focus:border-purple-500 focus:bg-white dark:focus:bg-[#161D36] sm:text-sm transition-all shadow-sm"
               />
-              <div className="absolute inset-y-1 right-1">
-                <Button size="sm" className="h-full rounded-full px-5 text-xs bg-black dark:bg-[#7C3AED] hover:bg-gray-800 dark:hover:bg-[#8B5CF6] text-white">
+              <div className="absolute inset-y-1 right-1 z-10">
+                <Button type="submit" size="sm" className="h-full rounded-full px-5 text-xs bg-black dark:bg-[#7C3AED] hover:bg-gray-800 dark:hover:bg-[#8B5CF6] text-white">
                   Search
                 </Button>
               </div>
-            </div>
+
+              {/* Suggestions Dropdown */}
+              <AnimatePresence>
+                {isDropdownOpen && (value || status === 'OK') && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setIsDropdownOpen(false)}></div>
+                    <motion.div 
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      className="absolute top-full left-0 w-full mt-2 bg-white dark:bg-[#161D36] rounded-xl shadow-xl border border-gray-100 dark:border-[#232A45] overflow-hidden z-50 max-h-[60vh] flex flex-col"
+                    >
+                      <div className="overflow-y-auto p-2">
+                        <button 
+                          type="button"
+                          onClick={handleUseCurrentLocation}
+                          disabled={isLoading}
+                          className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-[#1B2345] transition-colors text-left group disabled:opacity-50"
+                        >
+                          <div className="w-8 h-8 rounded-full bg-purple-50 dark:bg-[#7C3AED]/10 flex items-center justify-center shrink-0">
+                            {isLoading ? (
+                              <div className="w-4 h-4 border-2 border-[#7C3AED] border-t-transparent rounded-full animate-spin" />
+                            ) : (
+                              <Navigation className="w-4 h-4 text-[#7C3AED] group-hover:scale-110 transition-transform" />
+                            )}
+                          </div>
+                          <div className="flex-1">
+                            <div className="font-semibold text-sm text-[#7C3AED] dark:text-[#8B5CF6]">
+                              {isLoading ? 'Detecting...' : 'Use current location'}
+                            </div>
+                            <div className="text-[11px] text-gray-500 dark:text-[#A1A6C4]">
+                              {permissionStatus === 'denied' ? 'Permission denied' : 'Using GPS'}
+                            </div>
+                          </div>
+                        </button>
+
+                        {status === 'OK' && (
+                          <>
+                            <div className="my-1 border-t border-gray-100 dark:border-[#232A45]"></div>
+                            <div className="flex flex-col">
+                              {data.map(({ place_id, description, structured_formatting: { main_text, secondary_text } }) => (
+                                <button
+                                  key={place_id}
+                                  type="button"
+                                  onClick={() => handleSelect(description)}
+                                  className="w-full flex items-start gap-3 p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-[#1B2345] transition-colors text-left"
+                                >
+                                  <div className="mt-0.5">
+                                    <MapPin className="w-4 h-4 text-gray-400 dark:text-[#A1A6C4]" />
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <div className="font-medium text-sm text-gray-900 dark:text-white truncate">
+                                      {main_text}
+                                    </div>
+                                    <div className="text-[11px] text-gray-500 dark:text-[#A1A6C4] truncate">
+                                      {secondary_text}
+                                    </div>
+                                  </div>
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        )}
+                        
+                        {status === 'ZERO_RESULTS' && value && (
+                          <div className="p-4 text-center text-gray-500 dark:text-[#A1A6C4] text-xs">
+                            No locations found.
+                          </div>
+                        )}
+                      </div>
+                    </motion.div>
+                  </>
+                )}
+              </AnimatePresence>
+            </form>
             
             <div className="md:hidden flex-1" />
           </div>
@@ -182,11 +389,60 @@ export function CustomerLayout() {
               <ThemeToggle size="sm" />
             </div>
 
-            <div className="flex items-center gap-3 pl-2 md:border-l md:border-gray-200 cursor-pointer hover:opacity-80 transition-opacity ml-1 md:ml-0">
-              <div className="h-8 w-8 md:h-9 md:w-9 rounded-full bg-gray-200 overflow-hidden border border-gray-300 shrink-0">
-                <img src={`https://api.dicebear.com/7.x/initials/svg?seed=${user?.firstName || 'Prathamesh'}&backgroundColor=000000`} alt="Avatar" className="h-full w-full object-cover" />
+            <div className="relative">
+              <div 
+                className="flex items-center gap-3 pl-2 md:border-l md:border-gray-200 cursor-pointer hover:opacity-80 transition-opacity ml-1 md:ml-0"
+                onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
+              >
+                <div className="h-8 w-8 md:h-9 md:w-9 rounded-full bg-gray-200 overflow-hidden border border-gray-300 shrink-0">
+                  <img src={user?.profileImage || `https://api.dicebear.com/7.x/initials/svg?seed=${user?.firstName || 'User'}&backgroundColor=000000`} alt="Avatar" className="h-full w-full object-cover" />
+                </div>
+                <span className="text-sm font-semibold text-gray-900 hidden sm:block truncate max-w-[100px]">{user?.firstName || 'User'}</span>
               </div>
-              <span className="text-sm font-semibold text-gray-900 hidden sm:block truncate max-w-[100px]">{user?.firstName || 'Prathamesh'}</span>
+
+              <AnimatePresence>
+                {isProfileMenuOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setIsProfileMenuOpen(false)}></div>
+                    <motion.div
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      className="absolute top-full right-0 mt-3 w-64 bg-white dark:bg-[#161D36] rounded-xl shadow-xl border border-gray-100 dark:border-[#232A45] overflow-hidden z-50 p-4"
+                    >
+                      <div className="flex flex-col gap-1 mb-4">
+                        <span className="font-bold text-gray-900 dark:text-white text-sm">{user?.firstName} {user?.lastName}</span>
+                        <span className="text-xs text-gray-500 dark:text-[#A1A6C4] truncate">{user?.email}</span>
+                      </div>
+                      
+                      <div className="mb-4">
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="font-semibold text-gray-700 dark:text-gray-300">Profile completion</span>
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400">{profileCompletion}%</span>
+                        </div>
+                        <div className="w-full bg-gray-100 dark:bg-[#1B2345] rounded-full h-2 overflow-hidden">
+                          <div 
+                            className="bg-emerald-500 h-2 rounded-full transition-all duration-500" 
+                            style={{ width: `${profileCompletion}%` }}
+                          ></div>
+                        </div>
+                      </div>
+
+                      <Button 
+                        variant="primary" 
+                        size="sm" 
+                        className="w-full text-xs font-semibold rounded-lg shadow-sm bg-black dark:bg-[#7C3AED] hover:bg-gray-800 dark:hover:bg-[#8B5CF6] text-white border-0"
+                        onClick={() => {
+                          setIsProfileMenuOpen(false);
+                          navigate('/customer/profile');
+                        }}
+                      >
+                        Complete Profile
+                      </Button>
+                    </motion.div>
+                  </>
+                )}
+              </AnimatePresence>
             </div>
           </div>
         </header>

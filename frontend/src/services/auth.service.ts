@@ -80,6 +80,33 @@ const getOrCreateUserProfile = async (user: FirebaseUser, defaultRole: Role = 'C
   }
 };
 
+const safeGetOrCreateUserProfile = async (user: FirebaseUser, defaultRole: Role = 'CUSTOMER'): Promise<AuthUser> => {
+  return Promise.race([
+    getOrCreateUserProfile(user, defaultRole),
+    new Promise<AuthUser>((_, reject) => setTimeout(() => reject(new Error('RTDB Timeout')), 3000))
+  ]).catch(() => {
+    console.warn('[AuthService] RTDB fetch timed out or failed. Returning fallback profile.');
+    // Fallback profile if RTDB hangs
+    const nameParts = (user.displayName || '').split(' ');
+    const firstName = nameParts[0] || 'User';
+    const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : '';
+    let role = defaultRole;
+    if (user.email === 'admin.parkease.ai@gmail.com') {
+      role = 'SUPER_ADMIN';
+    }
+    return {
+      id: user.uid,
+      email: user.email || '',
+      role: role,
+      firstName,
+      lastName,
+      isEmailVerified: user.emailVerified,
+      accountStatus: 'ACTIVE',
+      createdAt: user.metadata.creationTime || new Date().toISOString()
+    };
+  });
+};
+
 const mapFirebaseError = (error: any, defaultMessage: string = 'Authentication failed'): string => {
   const code = error?.code;
   const message = error?.message || 'No message';
@@ -120,7 +147,7 @@ export const AuthService = {
       const firebaseIdToken = await userCredential.user.getIdToken();
       
       // Keep Firebase RTDB in sync (always works — no backend needed)
-      const firebaseProfile = await getOrCreateUserProfile(userCredential.user);
+      const firebaseProfile = await safeGetOrCreateUserProfile(userCredential.user);
 
       // Attempt to sync with FastAPI backend & obtain custom ParkEase JWT
       // If the backend is down, gracefully fall back to Firebase-only auth
@@ -164,7 +191,7 @@ export const AuthService = {
       await firebaseUpdateProfile(userCredential.user, { displayName });
 
       // Create their profile in Realtime DB
-      const firebaseProfile = await getOrCreateUserProfile(userCredential.user, credentials.role);
+      const firebaseProfile = await safeGetOrCreateUserProfile(userCredential.user, credentials.role);
       
       // Override the names in DB to ensure accuracy from registration form
       firebaseProfile.firstName = credentials.firstName;
@@ -216,7 +243,7 @@ export const AuthService = {
       const userCredential = await signInWithPopup(auth, provider);
       
       // Create/read profile from Firebase RTDB (always works)
-      const firebaseProfile = await getOrCreateUserProfile(userCredential.user);
+      const firebaseProfile = await safeGetOrCreateUserProfile(userCredential.user);
       const firebaseIdToken = await userCredential.user.getIdToken();
 
       // Attempt to sync with FastAPI backend — fall back to Firebase profile if backend is down
@@ -253,7 +280,7 @@ export const AuthService = {
         unsubscribe(); // Stop listening once we get the initial state
         if (firebaseUser) {
           try {
-            const user = await getOrCreateUserProfile(firebaseUser);
+            const user = await safeGetOrCreateUserProfile(firebaseUser);
             resolve(user);
           } catch (e) {
             reject(new Error('Invalid token'));
@@ -299,7 +326,7 @@ export const AuthService = {
 
   updateProfile: async (userId: string, data: Partial<AuthUser>): Promise<void> => {
     const currentUser = auth.currentUser;
-    if (!currentUser || currentUser.uid !== userId) throw new Error('User not found or not authenticated');
+    if (!currentUser) throw new Error('User not found or not authenticated');
     
     try {
       if (data.firstName || data.lastName) {
@@ -315,9 +342,15 @@ export const AuthService = {
         });
       }
 
-      // Sync to Firebase Realtime Database
+      // Sync to Firebase Realtime Database (Postgres ID)
       const userRef = ref(db, `users/${userId}`);
       await update(userRef, data);
+      
+      // Also sync to current Firebase UID if different, to ensure next login picks it up
+      if (currentUser.uid !== userId) {
+        const currentUserRef = ref(db, `users/${currentUser.uid}`);
+        await update(currentUserRef, data);
+      }
     } catch (error: any) {
       throw new Error(mapFirebaseError(error, 'Failed to update profile'));
     }

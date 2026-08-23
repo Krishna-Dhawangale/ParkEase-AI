@@ -10,10 +10,22 @@ import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { QRCodeSVG } from 'qrcode.react';
 import { BookingService } from '../../../services/booking.service';
+import { PaymentService } from '../../../services/payment.service';
 import { SlotService, type SlotAvailabilityParams } from '../../../services/slot.service';
 import { useCountdown } from '../../../hooks/useCountdown';
+import { CustomerDigitalTwin } from '../../../components/parking/CustomerDigitalTwin';
 import type { Booking, SlotWithAvailability } from '../../../types/models';
-import type { Vehicle } from './VehiclesPage';
+export interface Vehicle {
+  id: string;
+  plate: string;
+  model: string;
+  bodyType?: string;
+  fuelType?: string;
+  color: string;
+  type?: string;
+  isPrimary: boolean;
+  image?: string;
+}
 
 // --- Payment Timer Component ---
 function PaymentTimer({ expiresAt, onExpire }: { expiresAt: string; onExpire: () => void }) {
@@ -38,6 +50,7 @@ export function Checkout() {
   const preSelectedSlotId = navState.selectedSlotId || null;
 
   const [step, setStep] = useState(1);
+  const [hasDigitalTwin, setHasDigitalTwin] = useState<boolean | null>(null);
   
   // Date State
   const today = new Date();
@@ -235,6 +248,11 @@ export function Checkout() {
       });
       setCreatedBooking(booking);
       setStep(2);
+      // Auto-trigger payment
+      setTimeout(() => {
+        const payBtn = document.getElementById('razorpay-trigger-btn');
+        if (payBtn) payBtn.click();
+      }, 500);
     } catch (err: any) {
       setBookingError(err.message || 'Failed to create booking');
     } finally {
@@ -250,13 +268,58 @@ export function Checkout() {
     setBookingError(null);
 
     try {
-      const confirmed = await BookingService.confirmBooking(createdBooking.id);
-      setConfirmedBooking(confirmed);
-      setStep(3);
+      // 1. Get Order from Backend
+      const order = await PaymentService.createOrder(createdBooking.id);
+
+      // 2. Configure Razorpay
+      const options = {
+        key: order.key,
+        amount: order.amount,
+        currency: order.currency,
+        name: order.name,
+        description: order.description,
+        order_id: order.order_id,
+        handler: async function (response: any) {
+          try {
+            // 3. Verify Payment
+            await PaymentService.verifyPayment({
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_signature: response.razorpay_signature
+            });
+            
+            // 4. Fetch the confirmed booking to get the QR code
+            const confirmed = await BookingService.getBooking(createdBooking.id);
+            setConfirmedBooking(confirmed);
+            setStep(3);
+          } catch (err: any) {
+            setBookingError(err.message || 'Payment verification failed');
+          } finally {
+            setBookingLoading(false);
+          }
+        },
+        modal: {
+          ondismiss: function () {
+            setBookingLoading(false);
+            setBookingError('Payment was cancelled by the user');
+          }
+        },
+        theme: {
+          color: '#000000'
+        }
+      };
+
+      // 3. Open Razorpay
+      const rzp = new (window as any).Razorpay(options);
+      rzp.on('payment.failed', function (response: any) {
+        setBookingLoading(false);
+        setBookingError(response.error.description || 'Payment failed');
+      });
+      rzp.open();
+
     } catch (err: any) {
-      setBookingError(err.message || 'Payment confirmation failed');
-    } finally {
       setBookingLoading(false);
+      setBookingError(err.message || 'Payment initiation failed');
     }
   };
 
@@ -315,7 +378,7 @@ export function Checkout() {
         
         {/* Step 1 — Select Slot & Time */}
         {step === 1 && (
-        <div className="flex-[1.5] space-y-6">
+        <div className="flex-[1.5] min-w-0 w-full space-y-6">
           <Card className="p-6">
             <h2 className="text-lg font-bold text-gray-900 mb-6">Select Date & Time</h2>
             
@@ -401,70 +464,85 @@ export function Checkout() {
             </div>
           </Card>
 
-          {/* Available Slots Grid */}
+          {/* Available Slots Grid or Digital Twin */}
           {facilityId && (
             <Card className="p-6">
               <h2 className="text-lg font-bold text-gray-900 mb-4">Available Slots</h2>
-              {loadingSlots ? (
-                <div className="flex items-center justify-center py-8 gap-2">
-                  <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
-                  <span className="text-sm text-gray-500">Checking availability...</span>
-                </div>
-              ) : slots.length === 0 ? (
-                <div className="text-center py-8">
-                  <AlertCircle className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-                  <p className="text-sm text-gray-500">No slots found for this facility and time.</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2">
-                  {slots.map((slot) => {
-                    const isSelected = selectedSlotId === slot.id;
-                    const isMaintenance = slot.status === 'MAINTENANCE';
-                    const isUnavailable = !slot.isBookable || isMaintenance;
-                    
-                    return (
-                      <div
-                        key={slot.id}
-                        onClick={() => !isUnavailable && setSelectedSlotId(slot.id)}
-                        className={`relative rounded-lg p-2 text-center text-xs font-bold transition-all cursor-pointer border ${
-                          isSelected
-                            ? 'bg-black text-white border-black shadow-md scale-105'
-                            : isMaintenance
-                              ? 'bg-amber-50 text-amber-400 border-amber-200 cursor-not-allowed'
-                              : isUnavailable
-                                ? 'bg-red-50 text-red-300 border-red-100 cursor-not-allowed'
-                                : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:border-emerald-400 hover:shadow-sm'
-                        }`}
-                        title={
-                          isMaintenance ? 'Under maintenance' :
-                          isUnavailable ? 'Already booked' :
-                          `${slot.name} — ₹${slot.pricePerHour || basePricePerHour}/hr`
-                        }
-                      >
-                        {slot.name}
-                        {slot.type === 'EV' && <span className="block text-[8px] mt-0.5">⚡ EV</span>}
-                        {slot.type === 'ACCESSIBLE' && <span className="block text-[8px] mt-0.5">♿</span>}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Legend */}
-              <div className="flex items-center gap-4 mt-4 text-[10px] font-medium text-gray-500">
-                <div className="flex items-center gap-1.5">
-                  <div className="w-3 h-3 rounded bg-emerald-50 border border-emerald-200"></div> Available
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <div className="w-3 h-3 rounded bg-red-50 border border-red-100"></div> Booked
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <div className="w-3 h-3 rounded bg-amber-50 border border-amber-200"></div> Maintenance
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <div className="w-3 h-3 rounded bg-black"></div> Selected
-                </div>
+              
+              <div className={hasDigitalTwin === false ? "hidden" : "block"}>
+                <CustomerDigitalTwin 
+                  facilityId={facilityId} 
+                  slots={slots} 
+                  selectedSlotId={selectedSlotId} 
+                  onSlotSelect={setSelectedSlotId}
+                  onHasTwin={setHasDigitalTwin}
+                />
               </div>
+
+              {hasDigitalTwin === false && (
+                <>
+                  {loadingSlots ? (
+                    <div className="flex items-center justify-center py-8 gap-2">
+                      <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
+                      <span className="text-sm text-gray-500">Checking availability...</span>
+                    </div>
+                  ) : slots.length === 0 ? (
+                    <div className="text-center py-8">
+                      <AlertCircle className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+                      <p className="text-sm text-gray-500">No slots found for this facility and time.</p>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2">
+                      {slots.map((slot) => {
+                        const isSelected = selectedSlotId === slot.id;
+                        const isMaintenance = slot.status === 'MAINTENANCE';
+                        const isUnavailable = !slot.isBookable || isMaintenance;
+                        
+                        return (
+                          <div
+                            key={slot.id}
+                            onClick={() => !isUnavailable && setSelectedSlotId(slot.id)}
+                            className={`relative rounded-lg p-2 text-center text-xs font-bold transition-all cursor-pointer border ${
+                              isSelected
+                                ? 'bg-black text-white border-black shadow-md scale-105'
+                                : isMaintenance
+                                  ? 'bg-amber-50 text-amber-400 border-amber-200 cursor-not-allowed'
+                                  : isUnavailable
+                                    ? 'bg-red-50 text-red-300 border-red-100 cursor-not-allowed'
+                                    : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:border-emerald-400 hover:shadow-sm'
+                            }`}
+                            title={
+                              isMaintenance ? 'Under maintenance' :
+                              isUnavailable ? 'Already booked' :
+                              `${slot.name} — ₹${slot.pricePerHour || basePricePerHour}/hr`
+                            }
+                          >
+                            {slot.name}
+                            {slot.type === 'EV' && <span className="block text-[8px] mt-0.5">⚡ EV</span>}
+                            {slot.type === 'ACCESSIBLE' && <span className="block text-[8px] mt-0.5">♿</span>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Legend */}
+                  <div className="flex items-center gap-4 mt-4 text-[10px] font-medium text-gray-500">
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-3 h-3 rounded bg-emerald-50 border border-emerald-200"></div> Available
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-3 h-3 rounded bg-red-50 border border-red-100"></div> Booked
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-3 h-3 rounded bg-amber-50 border border-amber-200"></div> Maintenance
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <div className="w-3 h-3 rounded bg-black"></div> Selected
+                    </div>
+                  </div>
+                </>
+              )}
             </Card>
           )}
 
@@ -541,7 +619,7 @@ export function Checkout() {
 
         {/* Step 2 — Payment */}
         {step === 2 && createdBooking && (
-        <div className="flex-[1.5] space-y-6">
+        <div className="flex-[1.5] min-w-0 w-full space-y-6">
           {/* Payment TTL warning */}
           {createdBooking.paymentExpiresAt && (
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-center justify-between">
@@ -553,47 +631,27 @@ export function Checkout() {
             </div>
           )}
 
-          <Card className="p-6">
-            <h2 className="text-lg font-bold text-gray-900 mb-6">Payment Method</h2>
-            
-            <div className="space-y-6">
-              <div>
-                <p className="text-sm font-bold text-gray-900 mb-4">UPI</p>
-                <div className="grid grid-cols-4 gap-4">
-                  {[
-                    { name: 'Google Pay', color: '', icon: '₹' },
-                    { name: 'PhonePe', color: 'bg-[#5f259f]', icon: 'P' },
-                    { name: 'Paytm', color: 'bg-[#002e6e]', icon: 'P' },
-                    { name: 'BHIM', color: '', icon: 'B' },
-                  ].map(pm => (
-                    <div key={pm.name} className="flex flex-col items-center gap-2 cursor-pointer group">
-                      <div className={`w-12 h-12 rounded-full border border-gray-200 flex items-center justify-center p-2.5 group-hover:border-black transition-colors ${pm.color} ${pm.color ? 'text-white' : 'text-gray-700'} font-bold text-sm`}>
-                        {pm.icon}
-                      </div>
-                      <span className="text-[10px] font-medium text-gray-600 text-center">{pm.name}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <p className="text-sm font-bold text-gray-900 mb-4">Cards</p>
-                <div className="grid grid-cols-4 gap-4">
-                  {['VISA', 'Mastercard', 'RuPay', 'More'].map(name => (
-                    <div key={name} className="flex flex-col items-center gap-2 cursor-pointer group">
-                      <div className="w-12 h-12 rounded-full border border-gray-200 flex items-center justify-center p-2.5 group-hover:border-black transition-colors font-bold text-xs text-gray-700">
-                        {name}
-                      </div>
-                      <span className="text-[10px] font-medium text-gray-600 text-center">{name}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              
-              <div className="pt-4 text-center">
-                <p className="text-xs font-medium text-gray-500 flex items-center justify-center gap-1.5"><Shield className="w-3.5 h-3.5" /> 100% Secure Payments</p>
-              </div>
+          <Card className="p-8 text-center flex flex-col items-center justify-center min-h-[300px]">
+            <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mb-6">
+              <Shield className="w-8 h-8 text-blue-600" />
             </div>
+            <h2 className="text-xl font-bold text-gray-900 mb-2">Secure Payment Gateway</h2>
+            <p className="text-sm text-gray-500 max-w-md mx-auto mb-8">
+              Razorpay securely handles all payment methods including UPI, Credit/Debit Cards, and Netbanking.
+            </p>
+            <Button 
+              id="razorpay-trigger-btn"
+              variant="primary" 
+              className="h-12 px-8 text-base shadow-sm"
+              onClick={handleConfirmPayment}
+              disabled={bookingLoading}
+            >
+              {bookingLoading ? (
+                <><Loader2 className="w-4 h-4 animate-spin mr-2" /> Initializing...</>
+              ) : (
+                'Open Payment Window'
+              )}
+            </Button>
           </Card>
         </div>
         )}
@@ -646,7 +704,7 @@ export function Checkout() {
 
         {/* Right Column — Booking Summary (Steps 1 & 2) */}
         {step < 3 && (
-        <div className="flex-1 space-y-4">
+        <div className="flex-1 min-w-0 w-full space-y-4 lg:sticky lg:top-8 lg:self-start">
           <Card className="p-6">
             <h2 className="text-lg font-bold text-gray-900 mb-6">Booking Summary</h2>
             
@@ -724,11 +782,14 @@ export function Checkout() {
                 <Button 
                   variant="primary" 
                   className="w-full h-12 text-base shadow-sm" 
-                  onClick={handleConfirmPayment}
+                  onClick={() => {
+                    const payBtn = document.getElementById('razorpay-trigger-btn');
+                    if (payBtn) payBtn.click();
+                  }}
                   disabled={bookingLoading}
                 >
                   {bookingLoading ? (
-                    <><Loader2 className="w-4 h-4 animate-spin mr-2" /> Processing Payment...</>
+                    <><Loader2 className="w-4 h-4 animate-spin mr-2" /> Processing...</>
                   ) : (
                     'Proceed to Pay'
                   )}

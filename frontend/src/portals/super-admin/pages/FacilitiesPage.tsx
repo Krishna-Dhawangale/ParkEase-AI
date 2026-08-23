@@ -46,6 +46,30 @@ export function FacilitiesPage() {
     loadData();
   }, [params]);
 
+  useEffect(() => {
+    const wsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8000/api/v1/ws';
+    const ws = new WebSocket(wsUrl);
+
+    ws.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === 'FACILITY_UPDATED') {
+          loadData();
+        }
+      } catch (e) {
+        console.error('Failed to parse WebSocket message', e);
+      }
+    };
+
+    ws.onerror = (error) => {
+      console.warn('Super Admin Facilities WebSocket error:', error);
+    };
+
+    return () => {
+      ws.close();
+    };
+  }, []);
+
   const handleSuspend = async (reason?: string) => {
     if (!suspendDialog.facId || !reason) return;
     await SuperAdminService.suspendFacility(suspendDialog.facId, reason);

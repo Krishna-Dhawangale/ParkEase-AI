@@ -1,15 +1,41 @@
 import { Outlet } from 'react-router-dom';
 import AdminSidebar from '../portals/client-admin/components/AdminSidebar';
 import AdminNavbar from '../portals/client-admin/components/AdminNavbar';
-import { useAdminSidebarStore, useTenantStore } from '../store';
+import { useAdminSidebarStore, useTenantStore, useAuthStore } from '../store';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { cn } from '../lib/utils';
 import { AlertCircle } from 'lucide-react';
 import { differenceInDays } from 'date-fns';
+import { useEffect } from 'react';
+import { SuperAdminService } from '../portals/super-admin/services/super-admin.service';
 
 const AdminLayout = () => {
   const { isCollapsed } = useAdminSidebarStore();
-  const currentTenant = useTenantStore((s) => s.currentTenant);
+  const { user } = useAuthStore();
+  const { currentTenant, setTenant } = useTenantStore();
+  
+  useEffect(() => {
+    if (user?.tenantId && !currentTenant) {
+      SuperAdminService.getOrganization(user.tenantId).then(org => {
+        if (org) {
+          setTenant({
+            id: org.id,
+            name: org.name,
+            slug: org.id,
+            status: org.status === 'ACTIVE' ? 'ACTIVE' : 'DRAFT',
+            plan: 'BASIC',
+            contactEmail: '',
+            contactPhone: '',
+            isOnboarded: false,
+            type: org.type || 'COMMERCIAL',
+            createdAt: org.createdAt,
+            updatedAt: org.updatedAt,
+          });
+        }
+      });
+    }
+  }, [user?.tenantId, currentTenant, setTenant]);
+
   useWebSocket();
 
   // Check if subscription expires within 5 days

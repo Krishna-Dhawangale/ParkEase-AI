@@ -1,0 +1,2318 @@
+=== File: A Survey on IoT Driven Smart Parking Management System_ Approaches, Limitations and Future Research Agenda.pdf ===
+Received 10 September 2023, accepted 7 October 2023, date of publication 23 October 2023, date of current version 1 November 2023.
+Digital Object Identifier 10.1109/ACCESS.2023.3327306
+A Survey on IoT Driven Smart Parking
+Management System: Approaches, Limitations
+and Future Research Agenda
+MD. ROKIBUL ALAM
+, SOWMITRA SAHA, MD. BAYEJED BOSTAMI, MD. SAIFUL ISLAM,
+MD. SHADMAN AADEEB, AND A. K. M. MUZAHIDUL ISLAM
+, (Senior Member, IEEE)
+Department of Computer Science and Engineering, United International University (UIU), Dhaka 1212, Bangladesh
+Corresponding author: A. K. M. Muzahidul Islam (muzahid@cse.uiu.ac.bd)
+This work is supported by the Institute for Advanced Research Grant of United International University under Publication
+Grant No: IAR-2023-Pub-035.
+ABSTRACT
+In developing countries around the globe, the number of vehicle users has exceeded the
+optimum threshold and is increasing rapidly due to speedy economic growth. Consequently, roads are
+getting more congested in the cities. This has resulted in increased difficulties in meeting the minimum
+parking demands. Moreover, most of the parking lots are at the underground level of buildings. Due to
+the lack of natural light sources, there is a need for a massive power source to light up a large quantity of
+lighting equipment continuously. This results in waste of energy, equipment losses and causes a tremendous
+financial burden on property management. However, an IoT driven parking management can significantly
+aid in the utilization of parking resources. Availability of a sensor based smart parking spot with its location
+information identified and transmitted using wireless communication technology can immensely benefit the
+vehicle owners as well as parking spot authorities. It is a comprehensive solution both for the user and the
+owner of the parking space. Besides, it can fulfill the lighting requirement of the parking lot with minimized
+energy. Some eminent features of such IoT based systems are online reservations, user authentication for
+ensuring security, parking guidance, online payment, and energy saving. This paper reviews IoT driven
+smart parking management systems. It gives insights into various approaches for the parking system, related
+technologies, widely used components, communication standards and concerned system security issues.
+Besides, the paper gives researchers a direction for future work as it directs towards some open issues in this
+area.
+INDEX TERMS Sensors, communication, IoT, smart parking, security.
+I. INTRODUCTION
+The number of registered vehicles in the world is increasing
+everyday which creates an enormous demand for the parking
+space symmetrically. For example, according to Bangladesh
+Road Transport Authority (BRTA), there are around 3.1 mil-
+lion registered vehicles in the country. A study shows that
+private cars use Dhaka (the capital of the country), city’s 80%
+road [1]. Another study shows that U.S’s registered Motor
+The associate editor coordinating the review of this manuscript and
+approving it for publication was Yougan Chen
+.
+Vehicles were updated yearly, averaging 248 thousand Unit
+from December 2005 to 2015 [2].
+Thus many parking-related issues require much attention
+and are needed to be solved on an urgent basis [3]. Due
+to the lack of an intelligent system, it takes a long time
+for drivers to find an empty spot. This delay directly
+impacts the economy. Some other vital impacts are extra
+fuel consumption, noise, environmental pollution, and a
+considerable workforce maintenance cost. Security of the
+parked vehicle is another primary concern. It is an extra
+burden for both user and the owner of a parking area.
+Unauthorized parking cannot be avoided effectively with the
+VOLUME 11, 2023
+ 2023 The Authors. This work is licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 License.
+For more information, see https://creativecommons.org/licenses/by-nc-nd/4.0/
+119523
+M. R. Alam et al.: Survey on IoT Driven Smart Parking Management System
+FIGURE 1. Classification of parking management system.
+existing manual system. A smart parking system can play a
+vital role to mitigate all of these issues.
+A parking system can be categorized into three types: man-
+ual system, semi-automatic system, and automatic system.
+Manual system is fully human-managed. Self-parking and
+valet parking are examples of manual system. In self-parking,
+driver himself drives along and searches for a parking spot.
+However, in valet parking, somebody else does the parking
+on behalf of the driver. Whereas, semi-automatic system
+is controlled by both human and machine. Hydraulic and
+elevator parking are examples of this type of system. Finally,
+the automatic system is fully managed by the machines. Fig. 1
+shows a typical classification of a parking system.
+Internet of Things (IoT) plays an important role in making
+our lives comfortable and easier through connecting and
+automating various smart devices. An IoT driven system
+contains sensors to collect information. These sensors are
+then integrated with some programmable hardware to process
+collected data. Thereafter, the processed data is stored and
+shared via a network to an authorized user. Fig. 2 illustrate a
+typical IoT system and a smart parking system, respectively.
+In manual parking system, a driver needs to search for the
+available parking spots in person. However, a smart system
+can help the driver easily find a suitable parking related
+information i.e., i) Information about available parking space,
+ii) Online reservation and payment, iii) Automatic navigation
+system, iv) Automatic indoor light control, v) Monitoring and
+Security and vi) Automatic access control.
+This paper surveys the state-of-the-art methods in smart
+parking system and proposes a taxonomy for a smart
+car parking system. Furthermore, in this article the most
+important technologies used in the system including sen-
+sors used, network storage methods, and communication
+protocols have been highlighted. Moreover, the security
+issues concerned with different communication protocols
+and technologies have also been explored while conducting
+this research. In addition, the problems associated with the
+implementation of smart parking systems have also been
+analyzed and presented in this paper as well. Compared to
+FIGURE 2. Smart parking system using IoT.
+the contemporary survey papers in the area, the paper is more
+comprehensive which covers most major technologies in this
+area.
+To be precise, the contribution of this research are as
+follows: Firstly, a systematic review of several contemporary
+review papers from several scholarly databases has been done
+in order to identify potential and existing research gaps.
+Secondly, a taxonomy based on the characteristics of different
+types of parking systems and the features of the technologies
+used have been proposed and described which is believed
+to aid in further researches associated with smart parking.
+Thirdly, a review of the technologies both at hardware as
+well as software level has been done in order to present a
+clear idea regarding the working principle of smart parking
+related technologies and finally the limitations related to
+smart parking systems and probable future works to address
+the limitations have also been provided to serve as path
+towards newer research objectives.
+The rest of the article has been organized as follows.
+There is a brief discussion on the research methods that were
+followed to prepare this report in Section II. Existing survey
+papers are described in Section III. Section IV contains the
+taxonomy of the parking system. Discussion on the sensor
+components, cloud storage, communication, and related
+security issues covered in Section V. Finally, Section VI
+discusses the future scope and open issues following with
+concluding remarks in Section VII.
+II. RESEARCH METHODOLOGY
+A. SEARCH STRATEGY
+We developed a particular search strategy so that relevant
+literature can be identified easily. Web of Science, Scopus,
+119524
+VOLUME 11, 2023
+
+
+=== File: Automated_Parking_Management_System_Using_Computer_Vision_and_Parking_Optimization.pdf ===
+Automated Parking Management System Using
+Computer Vision and Parking Optimization
+Pranaav S, Usha Rani Seshasayee
+School of Electronics Engineering
+Vellore Institute of Technology, Chennai, India.
+Email: pranaavs2003@gmail.com, usharani.s@vit.ac.in
+Abstract—This paper focuses on automating parking manage-
+ment, including ticket issuance, billing, and space allocation, to
+enhance the efficiency and modernization of traditional parking
+systems. The system comprises of three modules: Automatic
+Number Plate Recognition (ANPR) based billing, ticketing system
+driven by an algorithm of parking space assignment to avoid
+congestion, and a navigation system based on Augmented Reality
+(AR) to guide users to the parking lot. The ANPR component
+uses computer vision to obtain number the plate information of
+the users so that entry and exit vectors are in the right order.
+The algorithm for parking space allotment takes into account
+diverse aspects like preferred floor, distance from destination
+time of stay, electric car charging zone and disability space.
+The rate of dynamic parking nudges vehicle users in traffic
+crowded areas to use off-peak hours that helps manage parking
+lot occupancy as well avoid traffic jam. The application system
+provides occupants with real-time updates on parking space
+assignments and charges. Also navigation of the allocated spaces
+becomes much easier with the aid of augmented reality direction
+indications. It succinctly provides all the transactions using IoT
+driven engine.
+Index Terms—Parking Management, Automation, Space Allo-
+cation, Congestion Reduction, Dynamic Pricing Models.
+I. INTRODUCTION
+The management of parking facilities in urban environments
+faces numerous challenges characterized by manual processes,
+limited space utilization, and inefficiencies in user experience.
+Traditional parking systems often rely on manual ticketing,
+resulting in long queues during peak hours and potential
+errors in billing. Moreover, the allocation of parking spaces
+is typically done without consideration of user preferences
+or efficient space management, leading to congestion and
+suboptimal utilization of available resources. In response
+to these challenges, there is a growing need for innovative
+solutions that leverage advanced technologies to automate
+parking operations and enhance user convenience.
+In recent years, the implementation of parking management
+systems has significantly advanced through the use of various
+approaches that automate processes and enhance the overall
+user experience. The work in [1], [2] suggests that automated
+parking systems mostly contain only the ANPR or the
+RFID system for detecting and ticketing cars. While these
+techniques have made some progress in this area, further
+innovation is needed to enhance the systems and eliminate
+errors [1], [3]. In [3], the author had developed an early
+automated parking lot system incorporating basic hardware
+for entry/exit control and slot monitoring. Similarly License
+plate-based monitoring using ANPR cameras is presented in
+[4]. There are certian limitations with these implementations
+as the algorithm relies predominantly on accuracy of the
+camera.
+In situations where parking used to be cumbersome
+for users who had to walk long distances to get to their
+final destination after parking and operators who had to
+manage haphazard parking, in [5] an optimized routing is
+accomplished to enhance the vehicle flow efficiency.
+In [6], ANPR is used to take care of billing which runs on
+smartphones making the parking process easy. By using an
+intelligent algorithm in order to lock and release parking space
+by current real-time factors, for example traffic situations, the
+system increases space utilization, decreases congestion, and
+saves users’ time. In [6], the authors have arrived at a low
+cost prototype for parking lot allotment taking into account
+fuel, time and money.
+The system proposed in [7] is designed for a company
+scenario, featuring dynamic parking slot allocation based
+on real-time demand and work shifts, pre-booking options,
+and automatic occupancy detection to ensure proper parking,
+enhancing efficiency, security, and management. But the
+number
+plate
+recognition
+carried
+out
+using
+an
+optical
+character recognition tool has a very low accuracy.
+The work in [8] reviews how AI-based models have
+improved operational efficiency, security, and parking time,
+while highlighting their scalability, cost-effectiveness, and
+space optimization, and addressing challenges like accurate
+image processing and reliability across diverse conditions.
+To deal with this, in [9] an advanced technique of Multi –
+Agent interactive localized enables an efficient Valet parking.
+For robotic parking systems, the design in [10] provides the
+necessary performance benchmarks.
+From
+the
+space
+allocation
+standpoint,
+these
+systems
+usually still face the absence of fine-tuned algorithms that
+2025 11th International Conference on Communication and Signal Processing (ICCSP)
+978-1-6654-5736-1/25/$31.00 ©2025 IEEE
+1350
+2025 11th International Conference on Communication and Signal Processing (ICCSP) | 978-1-6654-5736-1/25/$31.00 ©2025 IEEE | DOI: 10.1109/ICCSP64183.2025.11089140
+Authorized licensed use limited to: NYSS'S Yeshwantrao Chavan College of Engineering. Downloaded on July 31,2026 at 08:52:26 UTC from IEEE Xplore.  Restrictions apply. 
+are able to provide maximum usage of open parking areas.
+Parking places may be allocated on the basis of ”First-come,
+first-served,” without considering factors like floor preference,
+distance to destination, or electrical car charging spots and
+space specifically designed for certain caring requisites. This,
+in return, can lead to disturbances in access, poor space
+utilization, and poor user experience with parking lots [2],
+[3] and [11].
+In traditional systems, customers mostly get charged
+through fee structured schemes where they pay the standard
+amount irrespective of the parking duration or proportional
+to the duration of parking. But the dynamic pricing model as
+in [11] incentivizes the customers to come at non-peak hours
+instead of peak hours.
+Overall, traditional parking management systems suffer
+from several limitations including some manual processes,
+inefficiencies in space allocation, static pricing models, and
+limited user interaction and navigation capabilities. These
+shortcomings highlight the need for a more advanced and
+automated approach to parking management.
+II. METHODOLOGY OF PROPOSED SYSTEM
+The proposed automated parking management system
+aims to tackle these challenges by incorporating advanced
+technologies such as Automatic Number Plate Recognition
+(ANPR),
+dynamic
+parking
+allocation
+algorithm,
+and
+Augmented Reality (AR) navigation. Utilizing computer
+vision and machine learning, the system seeks to enhance
+traditional parking facilities, making them more efficient
+and user-friendly. The core objectives of this system include
+automating ticketing processes, optimizing parking space
+allocation based on user preferences and guiding users
+seamlessly through parking facilities.
+The
+implementation
+of
+ANPR
+technology
+enables
+automated
+vehicle
+identification
+and
+entry/exit
+tracking
+without the need for physical tickets. This not only reduces
+waiting times at entry and exit points but also minimizes
+errors in billing by accurately recording entry and exit times.
+Our approach enables real-time tracking and management
+of parking spaces, reducing human effort and improving the
+accuracy of vehicle identification and billing as in [12]. In
+addition to ANPR, the system incorporates intelligent parking
+allocation algorithms that considers various user preferences
+such as floor preference, proximity to destination, and the
+availability of amenities like electric car charging stations or
+disability accommodations.
+Another key feature of the proposed system is the dynamic
+pricing model, which adjusts parking fees based on parking
+duration and occupancy levels. By incentivizing off-peak hour
+usage through lower parking rates and discouraging peak
+hour parking with higher rates, the system aims to optimize
+parking space utilization and reduce congestion during busy
+periods. This dynamic pricing strategy encourages users to
+choose parking times that align with overall traffic patterns,
+contributing to smoother traffic flow and improved user
+experience.
+To facilitate seamless interaction with the parking system,
+a smartphone application called ‘ParkD’ using React Native
+is developed. This application empowers users to check
+parking availability, receive real-time updates on assigned
+parking spaces, and make cashless payments directly through
+their smartphones. Furthermore, this system incorporates AR-
+based navigation technology, providing users with intuitive
+directions from entry points to assigned parking spaces and
+move back to exit points. This AR-based navigation system
+not only reduces search time and navigation errors but also
+enhances overall user satisfaction with the parking experience.
+In summary, the proposed Automated Parking Management
+System presents an integrated and scalable solution to mod-
+ernize legacy parking infrastructures. Through automation,
+optimization, and enhanced user interaction, a future where
+parking facilities are efficient, user-friendly, and seamlessly
+integrated into smart urban mobility solutions is envisioned.
+The main sub systems are: Number Plate Recognition Sys-
+tem, Parking lot Allocation System, Dynamic Pricing model,
+Smartphone Application and Navigation Module.
+A. Number Plate Recognition System
+The proposed system uses ANPR based billing and ticketing
+system as in [3], [6]. Images from cameras positioned at gates
+are obtained using Computer Vision algorithms, which process
+the captured images to extract number plate information. A
+ESP32 CAM micro-controller is used to acquire and display
+the feed from the camera and simultaneously the HCSR04
+ultrasonic sensor is used to detect the presence of a car.
+When the system detects a car, it sends an API call to the
+Python based back-end server. Then the images are then
+processed using image processing techniques such as gray-
+scale conversion, filtering, and contour detection. Finally, the
+result of the Optical Character Recognition (OCR) which finds
+the number plate value, is generated. This data is used for
+determining time the vehicle enters and exits, so that the
+duration and cost can be calculated.
+B. Parking Lot Allocation System
+The primary goal is to optimize parking spot allocation
+by minimizing entry and exit times, reducing congestion,
+and assigning parking spaces according to user preferences
+and parking lot constraints. Some parameters such as floor
+preference, direction, proximity, duration and EV charging
+particular spot availability, spots for physically challenged and
+reserved parking spaces are taken into account similar to that
+described in [7]. A graph-based algorithm that dynamically
+identifies the optimal parking spot for each user, as well as
+the most efficient parking space is incorporated. This ensures
+that other cars do not cause congestion inside the parking
+1351
+Authorized licensed use limited to: NYSS'S Yeshwantrao Chavan College of Engineering. Downloaded on July 31,2026 at 08:52:26 UTC from IEEE Xplore.  Restrictions apply. 
+
+
+=== File: A_Reservation-based_Smart_Parking_System.pdf ===
+A Reservation-based Smart Parking System
+Hongwei Wang∗and Wenbo He†
+∗Department of Computer Science & Engineering, University of Nebraska-Lincoln, NE, USA
+†Department of Electrical Engineering, University of Nebraska-Lincoln, NE, USA
+Email: hwang@cse.unl.edu, wenbohe@engr.unl.edu
+Abstract—Finding a parking space in most metropolitan areas,
+especially during the rush hours, is difﬁcult for drivers. The
+difﬁculty arises from not knowing where the available spaces may
+be at that time; even if known, many vehicles may pursue very
+limited parking spaces to cause serious trafﬁc congestion. In this
+paper, we design and implement a prototype of Reservation-based
+Smart Parking System (RSPS) that allows drivers to effectively
+ﬁnd and reserve the vacant parking spaces. By periodically
+learning the parking status from the sensor networks deployed
+in parking lots, the reservation service is affected by the change
+of physical parking status. The drivers are allowed to access this
+cyber-physical system with their personal communication devices.
+Furthermore, we study state-of-the-art parking policies in smart
+parking systems and compare their performance. The experiment
+results show that the proposed reservation-based parking policy
+has the potential to simplify the operations of parking systems, as
+well as alleviate trafﬁc congestion caused by parking searching.
+Index Terms—smart parking; modeling; simulation;
+I. INTRODUCTION
+Searching for a vacant parking space in a metropolitan area
+is the daily concern for most drivers, and it is time-comsuming.
+It commonly results more trafﬁc congestion and air pollution
+by constantly cruising in certain area only for an available
+parking space. For instance, a recent survey [1] shows that
+during rush hours in most big cities, the trafﬁc generated by
+cars searching for parking spaces takes up to 40% of the total
+trafﬁc. To alleviate such trafﬁc congestion and improve the
+convenience for drivers, many smart parking systems aiming
+to satisfy the involved parties (e.g., parking service providers
+and drivers) have been deployed. The current smart parking
+or parking guidance systems only obtain the availability in-
+formation of parking spaces from deployed sensor networks,
+and simply publish the parking information to direct drivers.
+However, since these systems cannot guide the drivers to
+their desired parking destinations, even sometimes make the
+situation worse, they are not “smart” enough. For instance,
+when the number of vacant spaces in an area is limited, more
+drivers, who obtain the parking information, are heading for
+these spaces. It will cause severer congestion. It is, therefore,
+strongly desired to provide an effective strategy to address
+these concerns.
+In this paper, we design and implement the prototype of
+a Reservation-based Smart Parking System (RSPS) not only
+to broadcast real-time parking information to the drivers as
+part of a communal application, but also to provide reservation
+service as part of user-targeted service. Built on advanced sens-
+ing and mobile communication techniques, RSPS processes
+streams of timestamped sensing data from sensor network
+in parking lot and published parking availability information.
+The drivers can retrieve parking information and reserve their
+desired vacant spaces via Wi-Fi or Internet.
+The rest of this paper is organized as follows. In Section II,
+we set the background of the proposed research by introducing
+several existing approaches and challenges for smart parking
+systems. In Section III, we present the detailed architecture of
+proposed reservation-based smart parking system. In Section
+IV, we evaluate the proposed RSPS through extensive simu-
+lation. In Section V, we summarize the related work. Finally,
+we conclude this paper in Section VI.
+II. BACKGROUND
+In this paper, we mainly focus on designing a new smart
+parking system that assists drivers to ﬁnd parking spaces in a
+speciﬁc parking district. In addition, an important goal of the
+system is to reduce the trafﬁc searching for parking, hence
+reduce energy consumption and air pollution.
+A. State-of-the-art Parking Management
+Many parking guidance systems have been developed over
+the past decade [3][4]. In this subsection, we study sev-
+eral existing parking guidance approaches and explain their
+limitations. Furthermore, we simulate these different parking
+management strategies under realistic trafﬁc and parking con-
+ditions, compare their performance, and show results in section
+IV.
+• Blind Search: Blind searching is the simple strategy
+applied by users when there is no parking information.
+In this case, the drivers keep cruising for parking spaces
+within a certain distance to their destination. The drivers
+will stop searching until ﬁnding any available space.
+Otherwise, the drivers will extend the searching area and
+continuously look for vacant spaces in the neighboring
+parking lots.
+• Parking Information Sharing (PIS): This mechanism is
+commonly adopted by the current state of the smart
+parking system design [7]. After the smart parking sys-
+tem publishes the parking availability information to the
+drivers in certain area, the driver will decide their desired
+parking destination where the parking lot has available
+spaces, according to the obtained parking availability
+information. However, if the number of vacant spaces in
+a parking lot is very limited in busy hours, it is likely that
+the number of drivers in demand for these parking spaces
+The First International Workshop on Cyber-Physical Networking Systems
+978-1-4577-0248-8/11/$26.00 ©2011 IEEE
+690
+Authorized licensed use limited to: NYSS'S Yeshwantrao Chavan College of Engineering. Downloaded on July 31,2026 at 08:52:11 UTC from IEEE Xplore.  Restrictions apply. 
+would increase, which is based on parking information.
+This phenomenon is called “multiple-car-chasing-single-
+space”, which may cause severe congestion.
+• Buffered
+PIS
+(BPIS)
+To
+address
+the
+problematic
+“multiple-car-chase-single-slot” phenomenon, some de-
+signers of smart parking systems modify the PIS mech-
+anism. They intentionally reduce the number of vacant
+spaces, when publishing the live availability information,
+to keep a buffer. Therefore, though there may be more
+drivers pursuing the limited available spaces, the system
+has some extra spaces to avoid the conﬂict. But it is
+difﬁcult to determine the number of the buffer spaces.
+If the buffer is too small, the problem of “multiple-car-
+chase-single-space” will not be eliminated. If it is too
+large, the utilization of parking spaces will be low.
+As alluded to above, the blind search system is an open loop
+system, where users make decision without looking at the state
+of the system. The PIS and BPIS strategies allow drivers to
+make decisions based on the system state (e.g., parking avail-
+ability information). However, the phenomena of multiple-
+car-chase-single-space cannot be fully eliminated. To reduce
+the trafﬁc searching for parking, we suggest a reservation-
+based system, where drivers make reservations through the
+parking management system. If a driver makes the reservation
+successfully, it guarantees an available parking space for him,
+and the driver can park at the reserved space without searching.
+The reservation-based system allows drivers to select the most
+convenient parking space under their budget constraints.
+B. Performance Metrics
+In order to evaluate the performance of the strategies imple-
+mented in smart parking systems, we introduce the following
+metrics, which reﬂect the willingness of drivers, and our
+concerns on trafﬁc congestion and environmental protection.
+• Walking Distance: Walking distance is deﬁned as the
+distance from a driver’s selected parking space to the
+destination. This important factor reﬂects the willingness
+of drivers when selecting parking spaces. The driver
+commonly wants to choose the most convenient park-
+ing space where it is closest to his destination. In the
+proposed model of RSPS, the drivers select the parking
+spaces depending on this factor, which indicates their
+satisfaction.
+• Trafﬁc Volume: In our proposed model, trafﬁc volume
+is speciﬁcally deﬁned as the amount of trafﬁc generated
+by parking searching. This factor is not negligible and
+associated with the trafﬁc congestion and air pollution.
+The proposed reservation-based smart parking system is
+design to reduce the trafﬁc volume caused by parking
+searching, as well as satisfy the need of drivers.
+We investigate performance of the proposed smart parking
+system using these performance metrics.
+C. Challenges
+Given the design objectives of smart parking systems that
+requires the coordination among multiple parties, we summa-
+rize the main design considerations as follows:
+• Reservation Performance: The PSPS utilizes both the
+Internet and Wi-Fi, whereby drivers can check the real-
+time parking information and complete their reservation.
+However, there is a bottleneck to the system when
+many drivers are simultaneously making reservation. In
+this case, the system has to synchronize the parking
+information and handle each reservation request, which
+signiﬁcantly reduce the system performance, and even
+cause some conﬂicts. In order to address this challenge,
+we design a distributed reservation strategy implemented
+in the proposed smart parking system. When a drivers
+selects desired parking lot, the system will reconnect the
+driver to the subsystem in related parking lot, the driver
+can complete the reservation without communicating with
+the central system. Therefore, the central system no
+longer needs to maintain the reservation service.
+• Data Collection and Local Presentation: The system col-
+lects and stores the data about the performance metrics,
+including the status of parking space, reservation time,
+parking location, driver’s identity. All data stored by the
+system is at least stamped with time metadata. Further-
+more, the system allows the driver to check the parking
+information, including the location of parking spaces, the
+vacancy time of parking spaces and reservation informa-
+tion. In order to protect the security of the system, we
+separately design a repository of sensing data and a mirror
+database of reservation. The repository is the sink of the
+sensing data, and the mirror database is synchronized
+with the repository and stores the reservation information.
+In this way, the drivers are only able to check and update
+the information in the mirror database.
+• Drivers’ Identity Veriﬁcation Once the reserved space is
+detected to be occupied by a vehicle, the system should
+verify the driver’s identity. If he/she did not reserve
+the space, the system will alarm the driver this space
+is reserved. In our proposed system, the drivers can
+visit the website and verify their identity via Internet.
+If they cannot access Internet, the drivers are able to
+communicate with the sensors by Bluetooth wireless
+connection.
+III. SYSTEM ARCHITECTURE AND DESIGN
+In this section, we present the architecture and design
+of proposed reservation-based smart parking system, which
+implements a reservation service to reduce the trafﬁc volume
+caused parking cruise.
+A. Overview
+Fig. 1 shows three components in the smart parking model,
+including parking lots, users and the smart parking system.
+The management system determines the parking prices, and
+broadcast live parking availability information to users (also
+drivers). Upon receiving parking information, the user selects
+a desired parking lot and reserves a space in the parking
+lot. As a result, the state of parking resources is changed by
+691
+Authorized licensed use limited to: NYSS'S Yeshwantrao Chavan College of Engineering. Downloaded on July 31,2026 at 08:52:11 UTC from IEEE Xplore.  Restrictions apply. 
+
+
+=== File: IntelliPark-Intelligent IoT-based Parking System.pdf ===
+IntelliPark-Intelligent IoT-based Parking System 
+ 
+Abstract 
+Develop a smart system that prioritizes users to 
+determine distribution of office and residential areas 
+parking 
+spaces 
+as 
+a 
+solution 
+for 
+parking 
+management. The implementation involved an IoT-
+Internet of Things Smart Parking system that 
+worked on ESP8266. This model of an assigned 
+booking system, allow users to donate available 
+parking spaces at no cost to authenticated users, as 
+per time slots in the particular area, on technical fest 
+college campuses. Urban parking problems lead to 
+fuel, congestion, fuel consumption and emissions to 
+increase the car ownership and disable manual 
+system. This paper describes an IoT-based parking 
+system, using infrared sensors and ESP8266 
+modules to track uses in real time, which has been 
+integrated with the flask-based management system, 
+MySQL database and YOLO model for object 
+detection under surveillance it provides GPS 
+navigation to the booked slot via leaflet maps. The 
+main features include overstays to maximize the use 
+and a backup slot feature to avoid dynamic pricing. 
+Pilot tests in rural areas indicate low search time, 
+low congestion and better stability, and therefore the 
+solution can be made adaptable to the smart city 
+infrastructure and more metropolitan mobility. The 
+study utilized the idea of an automated parking 
+system based on the real-time detection of vacant 
+parking spots through the use of sensors on an IoT 
+platform. 
+The 
+ESP8266 
+platform 
+controlled 
+automated system provides service to all platform 
+users by means of scheduling procedures according 
+to user priorities. Operator priority assignment is 
+only available in automatic systems and the standard 
+systems do not include this function. The smart 
+parking system performs an online data entry to 
+modifies priorities of the users that follow a first-
+come- first-served policy to reserve parking spaces. 
+KEYWORDS 
+IoT-Based Smart Parking System, Real-Time 
+Sensor Monitoring, Infrared Sensor Integration, 
+Backup Slot Mechanism, YOLO (AI Model) 
+I INTRODUCTION 
+Most individuals now own a vehicle for daily 
+transport in the digital age. This kind of urgent 
+scenario of fast growing demand for parking spaces 
+for vehicles needs urgent solutions, like how to 
+handle the users that need parking spaces in the most 
+busy and busiest parts of a metropolitan city. 
+Advanced booking of parking spots is a large part of 
+the solution to parking troubles for the driver. A 
+solution to the parking space issue will be to create 
+a system like an app that connects the user with the 
+providers of parking space services in one interface. 
+IoT is the evolution of several nodes connected to 
+the Internet, allowing for interaction of people and 
+computers and everything else via the Internet. IoT 
+advances this by allowing intelligent monitoring and 
+calculating of various components that can 
+communicate signals to and from one another, and 
+to a control system operated by a human. “Intelligent 
+nodes” are characterized by improved intelligence at 
+the node level, the ability to recognize devices, and 
+tracking and observing capabilities. The IoT features 
+are enabled by three basic technologies: sensor 
+Jeniton S 
+Department of Electronics and  
+Communication Engineering 
+Karpagam Institute of Technology 
+Coimbatore, India  
+jenitonrajesh@gmail.com 
+Gokul Chandrasekaran 
+Department of Electronics and  
+Communication Engineering 
+Karpagam Institute of 
+Technology 
+Coimbatore, India  
+gokulvlsi@gmail.com 
+ 
+Mani Sankar G 
+Department of Electronics and  
+Communication Engineering 
+Karpagam Institute of Technology 
+Coimbatore, India  
+manisurya18@gmail.com 
+Yogesh P 
+Department of Electronics and  
+Communication Engineering 
+Karpagam Institute of Technology 
+Coimbatore, India 
+yogeshprabagaran03@gmail.com 
+Vignesh M 
+Department of Electronics and  
+Communication Engineering 
+Karpagam Institute of 
+ Technology 
+Coimbatore, India  
+imvignesh23@gmail.com 
+Sakthivel Murugan S 
+Department of Electronics and  
+Communication Engineering 
+Karpagam Institute of Technology 
+Coimbatore, India  
+s.sakthivelmurugan2003@gmail.com 
+Proceedings of the 7th International Conference on Inventive Material Science and Applications (ICIMA-2025)
+IEEE Xplore Part Number: CFP254B2-ART; ISBN: 979-8-3315-2151-6
+979-8-3315-2151-6/25/$31.00 ©2025 IEEE
+895
+2025 7th International Conference on Inventive Material Science and Applications (ICIMA) | 979-8-3315-2151-6/25/$31.00 ©2025 IEEE | DOI: 10.1109/ICIMA64861.2025.11073875
+Authorized licensed use limited to: J.R.D. Tata Memorial Library Indian Institute of Science Bengaluru. Downloaded on July 25,2026 at 04:46:03 UTC from IEEE Xplore.  Restrictions apply. 
+networks, radio frequencies and terminal computing 
+capabilities [1] [2]. 
+Cities with highly populated cities like rural areas 
+have become an important issue with growing 
+vehicle count, resulting in traffic jams, fuel loss and 
+environmental decline. Traditional manual parking 
+management techniques are ineffective, resulting in 
+driver frustration and economic loss. To remove 
+these challenges, this paper introduces an IoT-based 
+smart parking system including real-time sensor 
+monitoring, dynamic slot reservation and automatic 
+payment systems. Using infrared sensors and 
+esp8266 modules, the system regularly tracks 
+parking slots and sends data to the flask-based server 
+with the MySQL database for real-time information 
+and optimal resource management. A highlight 
+backup slot is mechanism, which reinforces a 
+backup slot. If a primary slot still occupies the back 
+of its reserved period, to maintain equal distribution 
+of resources and prevent misuse. In addition, the fee 
+varies 
+with 
+a 
+dynamic 
+pricing 
+mechanism 
+demanding, maximizing the use of slots in peak 
+hours. The solution includes an IoT sensor network 
+for the real -time monitoring of occupancy, a 
+dynamic 
+reservation 
+system 
+with 
+backup 
+management and automatic payment integration 
+with support for digital payments such as 
+GPAY/UPI. By using such techniques, the solution 
+reduces the parking, and improves mobility in the 
+urban area, making it a permanent and scalable 
+solution for contemporary parking bills with 
+monitoring vehicle using yolo model and vehicle 
+number plate detection. Provides GPS navigation to 
+the booked slot via leaflet maps [3] [4]. 
+II RELATED WORK 
+Various smart parking systems have emerged for 
+years, using various techniques to manage urban 
+parking problems. The earlier system used Arduino-
+based platforms with RFID and Infrared (IR) sensors 
+for gate control and real-time slot tracking, reduced 
+human intervention. More recent solutions use 
+NodeMCU ESP8266 such as IoT framework and 
+sophisticated microcontroller, with real-time data 
+communication and in-built Wi-Fi for easy back and 
+integration [5] [6]. Although these developments 
+have increased accountability, existing solutions 
+have yet to include features such as a backup slot 
+mechanism 
+for 
+overseas 
+and 
+proportional 
+impartiality, as well as spontaneous payment 
+integration in completely automated systems. This 
+task 
+complements 
+these 
+developments 
+by 
+introducing an integrated IOT-based smart parking 
+system using NodeMCU ESP8266 for real-time 
+acquisition and sending sensor data. In addition, we 
+present a dynamic reservation model, combining 
+with a backup slot mechanism and automatic 
+payment solution, overcoming the shortcomings of 
+the previous system and offering a scalable, 
+responsible and efficient solution for urban parking 
+management [7] [8].  
+TABLE I.  Comparative Analysis of Smart Parking 
+Systems 
+ 
+This table 1 points out the shortcomings of current 
+solutions and illustrates how the suggested IoT-
+based parking arrangement offers a complete, 
+scalable, and automated method for effective urban 
+parking management [9]. This comparison indicates 
+the advantages and shortcomings of various smart 
+parking systems. Arduino-based systems monitor 
+minimal real-time through IR sensors, but there is no 
+internet connection, which prevents them for wide-
+scale applications. RFID-based systems increase 
+safety and trekking through vehicle-RFID tag 
+associations, but real-time monitoring is poor and 
+does not enable dynamic pricing or automatic 
+payments [10] [11]. 
+The 
+IoT-competent 
+system 
+using 
+ESP8266 
+microcontrollers has increased parking management 
+dramatically by allowing continuous monitoring and 
+hassle-free data transmission through Wi-Fi [12]. 
+However, most of these applications do not include 
+dynamic reservation facilities, automated payment 
+processing and adaptive pricing models, making 
+them less effective in high-man environment. The 
+Feature 
+Arduino 
+Systems 
+RFID 
+Systems 
+IoT 
+Systems 
+Real-Time 
+Monitoring 
+Limited 
+(Basic IR 
+Sensor) 
+RFID-
+Based 
+Entry Log 
+Continuous 
+Monitoring 
+via IR 
+Sensor 
+Connectivity 
+No Internet 
+Connectivity 
+Local 
+RFID 
+Access 
+Only 
+Wi-Fi 
+Enabled 
+(ESP8266) 
+Automated 
+Payment 
+Manual 
+Payment 
+RFID 
+Linked 
+Payments 
+Integrated 
+Digital 
+Payments 
+(UPI/GPay) 
+Dynamic 
+Reservation 
+Not 
+Supported 
+Not 
+Supported 
+Real-Time 
+Pricing 
+Adjustments 
+Proceedings of the 7th International Conference on Inventive Material Science and Applications (ICIMA-2025)
+IEEE Xplore Part Number: CFP254B2-ART; ISBN: 979-8-3315-2151-6
+979-8-3315-2151-6/25/$31.00 ©2025 IEEE
+896
+Authorized licensed use limited to: J.R.D. Tata Memorial Library Indian Institute of Science Bengaluru. Downloaded on July 25,2026 at 04:46:03 UTC from IEEE Xplore.  Restrictions apply. 
+
+
+=== File: IoT_Based_Cloud-Integrated_Smart_Parking_System_With_Reservation.pdf ===
+ 
+IoT Based Cloud-Integrated Smart Parking System 
+With Reservation 
+Pavalla Roopa Ranjani 
+Department of Electronics and 
+Communication Engineering  
+G.Narayanamma Institute of Technology and  
+Science,Hyderabad,India 
+roopa.ece@gnits.ac.in 
+ 
+ 
+ 
+ 
+Nerella Harini 
+Department of Electronics and 
+Communication Engineering  
+G.Narayanamma Institute of Technology and  
+Science,Hyderabad,India 
+nerellaharini@gnits.ac.in
+Abstract— Smart Parking System as a better alternative that 
+accepts QR codes for the ESP32CAM is a tiny module based 
+on ESP32 chip and OV2640. User Acceptance Testing  has 
+been performed with the help of the QR codes. The proposed 
+system is based on ESP32 module which       is a 10 GPIO 
+module with a 2 mega pixel camera with it the camera is used 
+to scan the QR code and give access to the user to open gate. 
+Whenever an authorized QR code which mentioned in 
+program is scanned the door opens and the green LED is 
+switched on and alert is sent to the mobile in the form of a 
+message. But if an unauthorized code is scanned red LED is 
+displayed and also alert is given in the form of alarm sound 
+and will send a message to the user. The existing system has a 
+slide door which is opened using the   L293D motor driver IC. 
+So, using the authorized code the slide door is opened. Even to 
+close the door the      QR code must be scanned. The security 
+concern is achieved through the alert given to the user every 
+time when it is operated. The proposed system have a feature 
+of identifying availability of slots. IR sensors connected to the 
+ARDUINO for object detection at the respective slots are 
+indicated with the help of LED, so the admin can monitor the 
+available spaces in the parking area by checking the data from 
+the database. To make this process possible in practical world 
+a website is created using HTML, CSS, JAVA Script and SQL 
+database. This website acts like a booking portal where the 
+client can book the slot, get to know the slot details, select the 
+parking time period and all other added features. 
+Keywords— 
+Cascading 
+Style 
+Sheet(CSS), 
+Quick 
+Response(QR), Espressif Systems(ESP32), Serial Peripheral 
+Interface(SPI), Electronic Industries Alliance(EIA),Scalable 
+Vector Graphics(SVG). 
+I. INTRODUCTION 
+The parking facilities of the user can be managed by the 
+QR Code based Parking and Reservation System. The 
+negative effects of congested roads, pollution, and a lack of 
+parking spaces for cars. Due to lack of parking space it 
+takes a lot of time to find the right spot, which increases 
+fuel consumption. If we could develop an application to 
+book the exact vacant parking slot before itself then it will 
+be beneficial to the user. In order to tackle the problem a 
+web application is developed which gives out a QR code. 
+The given out QR code will be further scanned at the 
+parking area in order to open the gate for reserved parking 
+area. 
+II. 
+LITERATURE SURVEY 
+In recent years the number of vehicles increased 
+drastically and most of the time car owners struggle to find 
+proper parking space within the city. The method to find a 
+parking spot is done manually, where the user usually finds 
+a parking spot on the road through coincidental. In this 
+process the user takes endurance and sometimes the user 
+unable to find the parking space. By this it also increases 
+traffic congestion and also fuel consumption. Many 
+countries have portals about user information of parking 
+areas through the internet. This system can give only the 
+user information about parking space, but cannot identify 
+the vacancy of parking slot. Hence, this system cannot 
+handle the issue. When a car arrives on a platform, an 
+automated robotic system and car lifts transfer it 
+immediately to a specific parking space[6]. Due to high 
+cost, most of the shopping centres and movie theatres are 
+unable to use this technology. In public locations, the 
+system cannot display the precise slot and will display only 
+the availability. Hence, there is the need to smartly find the 
+path to the vacant spot. 
+III. 
+PROPOSED SYSTEM 
+ 
+QR Code based parking with Reservation System is to 
+manage all the parking facilities to the user. Initially when 
+the person faces high traffic congestion at the parking area 
+he would rather be free to park at his reserved slot than 
+waiting all around the clock. 
+A. Block diagram  
+Initially when the power supply connected to the circuit 
+through ESP32-CAM. When           the QR code is scanned 
+at the entry gate by using OV2640 Camera which is 
+connected to ESP32- CAM Module sends the data encrypted 
+from the captured image to L293D Driver IC which executes 
+the logic in the developed code using ARDUINO IDE. When 
+the QR code matches then the gates get opened and further 
+the user can close the gate with the provided QR code for 
+closing. If any person tries to enter the reservation area with 
+a false QR code an alarm is set and it will start ringing. 
+Block diagram of proposed hardware system describes how 
+the process of gate open/close takes place is as shown in the 
+Fig. 1. 
+Fig. 1 Block
+ 
+Diagram of
+ 
+Proposed system
+ 
+ISBN 979-8-3315-1002-2
+Puducherry, India
+Manakula Vinayagar Institute of Technology
+P
+IEEE ICSCAN'24
+2024 International Conference on System, Computation, Automation and Networking (ICSCAN) | 979-8-3315-1002-2/24/$31.00 ©2024 IEEE | DOI: 10.1109/ICSCAN62807.2024.10894637
+Authorized licensed use limited to: NYSS'S Yeshwantrao Chavan College of Engineering. Downloaded on July 31,2026 at 08:51:55 UTC from IEEE Xplore.  Restrictions apply. 
+The block diagram given below shows the hardware 
+part of the proposed system. It consists of ARDUINO, IR 
+Sensors and LED's. The Vcc pin of the IR sensor is 
+connected to the 3.3 V of the ARDUINO UNO through the 
+jumper wires. OUT pin of the IR sensor is connected to the 
+input (2nd pin) of the ARDUINO UNO board. And the 
+GND of IR sensor is connected the ground of the 
+ARDUINO. To connect this male and female pinned 
+connecting wires. Circuit diagram are as shown in Fig. 1 
+and Fig. 2 respectively. 
+ 
+ 
+Fig. 2 Block Diagram of
+ 
+Object
+ 
+Detecting
+ 
+The
+ 
+slot
+ 
+booking website
+ 
+mainly has
+ 
+3 pages, Home, User
+ 
+Login and Admin login.
+ 
+User
+ 
+login page
+ 
+is
+ 
+used
+ 
+by user to 
+book his slot and check the availability of the slot. To book 
+the slot the user enters his details.
+ 
+These details are stored 
+in SQL Database. The stored data can be accessed by 
+admin through admin page
+ 
+and helps the admin
+ 
+to
+ 
+monitor 
+the parking area.
+ 
+ 
+ 
+ 
+ 
+Fig.
+ 
+3 Block diagram
+ 
+of
+ 
+website
+ 
+IV.
+ 
+IMPLEMENTATION
+ 
+The parking facilities of the user can be managed by the 
+QR Code based Parking and Reservation System. People 
+are facing
+ 
+issues while parking the vehicles such as wastage 
+of time and traffic congestion. Inorder to tackle the
+ 
+problem 
+a web application is developed which gives out a QR code. 
+The given out QR code will be further
+ 
+scanned at the 
+parking area inorder to open the gate for reserved parking 
+area. Initially in the software part
+ 
+two QR codes are 
+generated, Google have an API to generate QR codes, for 
+opening and closing the gate. To generate QR codes by 
+using www. the-qrcode- generator. com API. Generating 
+QR codes process using
+ 
+the Google API are embedded 
+into the HTML code which will be provided to the user at 
+the end of
+ 
+reservation process. The Smart Parking System 
+which has been developed will help the user, where the
+ 
+person can reserve the slot through our
+ 
+web
+ 
+application.
+ 
+The hardware
+ system operates in the manner 
+described below. The Sensor Module emits invisible 
+infrared
+ 
+light (via an IR LED) and uses an IR Receiver (
+Photo diode) to detect bounced back or reflected 
+infrared
+ 
+light waves from objects. Here Depending on 
+the received IR light, the photodiode' s current flow 
+varies.
+ 
+The output of the IC LM393 comparator depends 
+on the voltage coming from the IR receiver diode and
+ 
+variable resistor (for detection distance adjustment). An 
+output LED on the IR sensor module shows when
+ 
+an 
+impediment has been detected. If the LED is on, there is 
+an obstruction in the way; otherwise, it is off.
+ 
+With
+ 
+some
+ 
+adjustments
+ 
+to
+ 
+the
+ 
+ARDUINO
+ 
+wiring
+ 
+and
+ 
+code,
+ 
+we
+ 
+can
+ 
+utilize
+ 
+this
+ 
+module
+ 
+as
+ 
+either
+ 
+a
+ 
+digital
+ 
+output
+ 
+sensor or an
+ 
+analogue
+ 
+output sensor.
+ 
+The website is a slot booking system where the user 
+can view the booking details before logging in the
+ 
+website.
+ 
+Once
+ 
+the
+ 
+user
+ 
+is
+ 
+comfortable
+ 
+with
+ 
+the
+ 
+prices,
+ 
+the
+ 
+user
+ 
+must
+ 
+login
+ 
+giving
+ 
+the
+ 
+details.
+ 
+If
+ 
+the
+ 
+user
+ 
+does
+ 
+not
+ 
+have
+ 
+already
+ 
+signed
+ 
+up,
+ 
+one
+ 
+must
+ 
+sign
+ 
+up
+ 
+to
+ 
+continue
+ 
+the
+ 
+process.
+ 
+After
+ 
+signing
+ 
+in,
+ 
+the
+ 
+user
+ 
+must
+ 
+enter
+ 
+the parking schedule 
+that includes date, time duration and payment mode. Once 
+the details are filled the
+ 
+user can choose the slot
+ 
+that are 
+shown in the form of small icons also the availability 
+can be checked by
+ 
+placing
+ 
+the cursor
+ 
+on the
+ 
+icons.
+ 
+Once
+ 
+the
+ 
+slot
+ 
+is
+ 
+selected one
+ 
+can click on
+ 
+submit
+ 
+and
+ 
+QR
+ 
+code
+ 
+is
+ 
+displayed.
+ 
+These details are stored in the SQL database 
+which can be accessed by admin using admin login page. 
+The
+ 
+admin can
+ 
+also
+ 
+vary the parking
+ 
+charges based on
+ 
+the 
+traffic.
+ 
+V.
+ 
+RESULTS
+ 
+In the proposed system when the person faces high 
+traffic congestion at the parking area he would rather be 
+free
+ 
+to park
+ 
+at
+ 
+his reserved
+ 
+slot than
+ 
+waiting
+ 
+all around
+ 
+the
+ 
+clock. Initially the Smart Parking System is as shown in 
+Fig. 4, When QR code is scanned, the ESP 32- CAM 
+detects
+ 
+the QR code then the gate will be opened and red 
+LED glows is as shown in Fig. 5. When QR code is 
+scanned,
+ 
+the
+ 
+ESP32-CAM detects
+ 
+the QR
+ 
+code then the
+ 
+gate will
+ 
+be closed and green LED
+ 
+glows
+ 
+is
+ 
+as
+ 
+shown in 
+Fig.
+ 
+6.
+ 
+ISBN 979-8-3315-1002-2
+Puducherry, India
+Manakula Vinayagar Institute of Technology
+P
+IEEE ICSCAN'24
+Authorized licensed use limited to: NYSS'S Yeshwantrao Chavan College of Engineering. Downloaded on July 31,2026 at 08:51:55 UTC from IEEE Xplore.  Restrictions apply. 
+
+
+=== File: Smart Parking Services_ An Overall Solution Based on Internet of Things and Fog Computing.pdf ===
+Received 20 September 2023, accepted 4 October 2023, date of publication 11 October 2023, date of current version 18 October 2023.
+Digital Object Identifier 10.1109/ACCESS.2023.3323861
+Smart Parking Services: An Overall Solution
+Based on Internet of Things and
+Fog Computing
+THANH-NAM PHAM
+1, DUC-THO MAI
+2, AND XUAN-KIEN PHAM
+1
+1Thai Nguyen University of Information and Communication Technology, Thainguyen 24000, Vietnam
+2Academy of Cryptography Techniques, VGISC, Hanoi 12511, Vietnam
+Corresponding author: Thanh-Nam Pham (ptnam@ictu.edu.vn)
+This work was supported by the Ministry of Education and Training, Vietnam (Grant number: B2020-TNA-18).
+ABSTRACT This paper proposes constructing a smart parking service model based on the Internet of Things
+and Fog computing architecture. The weaknesses of previous parking service delivery systems are that they
+did not offer a complete set of end-to-end parking services, such as inaccurate information about parking in
+real-time, poor system storage and expansion capacity, and knowledge to assist the driver in successfully
+reaching the parking space at a minimum cost. Therefore, our system offers a complete set of parking
+assistance services, from when the driver searches and makes a reservation to navigation services that help
+the driver successfully park at the desired parking spot. To address the problems of storage and system
+expansion, we also implemented services based on the Internet of Things and Fog computing platforms.
+The simulation and experimental implementation results show that the services we designed significantly
+improve the performance of the existing parking system compared to the other systems. Real-time vehicles
+are handled quickly, significantly reducing driver costs and increasing profits for managers.
+INDEX TERMS Fog computing, Internet of Things, indoor navigation, parking cost, parking services.
+I. INTRODUCTION
+In recent years, the Internet of Things (IoT) has gradually pro-
+moted integration, interaction, and communication processes
+with digital electronic devices, sensors, and actuators, sup-
+plying the essential services to achieve specific goals more
+efficiently [1], [2]. Due to the exponential expansion of IoT
+and cloud-based smart systems, the concept of developing
+smart cities has reached a new level of vision. Smart cities
+help reduce operational costs, improve city management, and
+enhance effectiveness as well as productivity [3]. The smart
+city concept comprises systematic monitoring and control
+of infrastructure, skyscrapers, intelligent transportation sys-
+tems [4], healthcare [5], education, energy consumption, and
+public security [6].
+In traffic management strategies of smart cities, Smart
+Parking (SP) technologies provide an efficient solution
+The associate editor coordinating the review of this manuscript and
+approving it for publication was Taehong Kim
+.
+to decrease parking arrival time and traffic congestion.
+Researchers in both academic and industrial fields have paid
+attention to SP systems due to their economic, environmental,
+and aesthetic benefits. IoT, with the advantage of features for
+smart object communication [7], is a crucial infrastructure for
+SP architectures, which use ultrasonic, magnetometer, visual,
+ZigBee, Wi-Fi, and next-generation networking technologies.
+Collecting real-time sensor data and merging it with machine
+learning and fog computing enables real-time monitoring and
+managing [8]. Commercial typical parking systems, includ-
+ing SmartParking [9], PlacePod [10], and Sitraffic Scala [11],
+have been offered and conceived. These systems have remote
+parking spot reservations, fee payment, interactive parking
+maps, and more; however, they are costly and complicated
+for public developers to produce due to their non-open source
+nature, so current parking systems have not entirely passed
+smart city evolution requirements yet. Many academic studies
+on SP systems have also been offered, as in [12], [13],
+and [14], but most only solve parking problems for local
+VOLUME 11, 2023
+ 2023 The Authors. This work is licensed under a Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 License.
+For more information, see https://creativecommons.org/licenses/by-nc-nd/4.0/
+112929
+T.-N. Pham et al.: Smart Parking Services: An Overall Solution Based on IoT and Fog Computing
+spaces without considering the overall situation. Parking is
+a complex problem; hence, a proposal that allocates traffic as
+well as optimizes the parking schedule of all car parks needs
+to be figured out and evaluated. This plan must be tailored
+to the driver’s essential services and solve the distribution
+of parking requirements. Some systems offered valet parking
+[15], but these suggestions only addressed individual options
+rather than a complete set of services for drivers, such as
+reserve, guidance, and payment services.
+Fog computing has already become a prominent and
+attractive interest to develop its foundations on emergent
+infrastructure for storage, control, and security, providing
+services much closer to its end-users [16]. Inspired by cloud
+computing, this method offers a range of beneficial features,
+such as resource pooling, real-time processing, and less
+expensive scaling ability [17]. The fog computing model
+supplies all the resources at the edge of the network. In the
+case of parking premises, various available fog nodes will
+be located to collect data, offer information related to the
+availability of parking areas for vehicles, and help users make
+parking decisions. In addition, an online system has also been
+designed for reserving parking spaces in advance so that users
+can easily immediately book before approaching any parking
+lots after registering to access them. Users can also cancel
+the reserved parking area; in that case, another vehicle from
+the wait list will be allocated under the system’s priority.
+Parking costs will be lower than online reservation parking
+since waiting times are shorter. The information concerning
+online reservation parking gets updated using fog nodes, and
+the status of available parking spaces is checked by tracking
+the information about online and on-site parking reservations.
+From these outstanding features of fog computing, in this
+paper, we propose to build an SP system based on IoTs
+and Fog computing technologies. Our suggested system will
+provide a closed end-to-end service cycle from searching and
+booking the desired parking space to successfully parking.
+This study has the advantages of supplying the services
+required for smart parking lots, enhancing navigation services
+inside parking lots, and evaluating the deployment of a
+parking system using fog computing technology, which is
+suitable for real-time parking applications with minimal
+service delays and makes it simple to scale the system to
+satisfy a large number of parking demands.
+A. RELATED WORKS
+A lot of cutting-edge studies on how to design an SP system
+currently exist. In order to deploy SP services to many
+users with real-time parking requests, recently recommended
+procedures apply based on the IoTs and cloud computing
+technologies.
+The authors in [18] proposed to build an SP system based
+on Internet of Things technology and cloud computing. Their
+car park offers a parking reservation service running on the
+user’s smartphone. This booking service is built quite simply
+and does not provide options for users to find the desired
+parking space. Rajvanhi et al. [19] deployed an SP system
+based on sensors and Cloud computing technology. They
+used ultrasonic and IR sensors in combination with LCD
+screens to help users quickly find available parking spaces.
+This system was only suitable for small-sized parking lots,
+and system performance would be significantly degraded
+with large-scale parking lots. The reason was that using
+only sensor equipment leads when the number of vehicles
+is high, the implementation of collecting information about
+parking positions will be complicated, and the system cost
+is not optimal. Saharan et al. [20] presented a strategy for
+dynamic pricing and distribution of parking spots in on-
+street parking scenarios based on machine learning and game
+theory. Two categories of parking users (PUs), namely paid
+parking users (PPUs) and restricted parking users (RPUs),
+are considered. RPUs have access to FoC parking places
+once each day. PPUs compete to reduce costs, whereas RPUs
+strive to extend the FoC-granted time. Parking controllers
+(PCs) seek to increase PPU income while lowering the
+overall FoC parking period provided to RPUs. The random
+forest model is utilized to forecast occupancy and calculate
+parking fees. The Seattle city parking and price datasets
+are used to anticipate occupancy and collect payments.
+The recommended DyPARK Pricing and Allocation Scheme
+(PAS) is compared with its four versions to assess the
+communication system’s performance, and simulated results
+prove their scheme’s superiority over existing state-of-the-art
+schemes.
+Previous SP systems have a weakness in that when the
+number of parking requests to the system is large simultane-
+ously, the system can not handle all these requests, leading
+to congestion and slow service response times. In recent
+years, many SP systems have applied Fog Computing [21]
+and Edge computing [22] technologies to speed up the real-
+time calculation and processing of parking requests in the
+parking lot. Since fog computing was coined by Cisco in
+2012, a few efforts were proposed to adopt it on the SP
+system implementations. In several recent studies [23], [24],
+[25], [26], the authors suggested building an SP system based
+on the Internet of Things and Fog Computing technologies.
+The fog computing technology reduces service latency
+and performs well when parking requests are significant.
+However, these experiments only stop at a shallow level, such
+as offering a basic deployment model of parking services
+based on fog computing technology [23] and proposing
+a secure and Reliable Smart Parking Scheme (RSPS) for
+parking services [24]. Tang et al. [27] introduced a fog
+computing-based SP architecture and recommended various
+algorithms to optimize parking request allocation so as to
+decrease parking charges, fuel consumption as well as gas
+emissions. Fog gateways are located throughout different
+parking lots and transmit parking suggestions to the means
+in the list. These recommendations are created from the
+combinations of multiple thresholds, such as the cost of
+waiting time, walking, or driving to seek an available slot.
+112930
+VOLUME 11, 2023
+
+
+=== File: Smart_Parking_Innovations_using_Internet_of_Things_Computer_Vision_and_Artificial_Intelligence_-_Recent_Research_Solutions.pdf ===
+ 
+Smart Parking Innovations using Internet of Things, 
+Computer Vision, and Artificial Intelligence               
+- Recent Research Solutions 
+Thangavel Murugan  
+College of Information 
+Technology, 
+United Arab Emirates University, 
+Al Ain, UAE 
+thangavelm@uaeu.ac.ae 
+Hikma Mohammed 
+College of Information 
+Technology, 
+United Arab Emirates University, 
+Al Ain, UAE 
+700044599@uaeu.ac.ae 
+Hermela Fitigu 
+College of Information 
+Technology, 
+United Arab Emirates University, 
+Al Ain, UAE 
+700044581@uaeu.ac.ae 
+Sisay Yigezu 
+College of Information 
+Technology, 
+United Arab Emirates University, 
+Al Ain, UAE 
+700044592@uaeu.ac.ae
+Abstract—The growing challenges of urban parking, driven by 
+increasing urbanization and the rising number of vehicles, create 
+daily issues with parking space availability. Conventional parking 
+systems do not leverage modern technology and automation; 
+instead, they contribute to traffic congestion, fuel wastage, and 
+environmental pollution due to their lack of real-time monitoring 
+and management of parking space availability. Smart parking 
+solutions also enhance space utilization, ensure data security, and 
+improve user experience through real-time data analysis, 
+automated transactions, and privacy protection. IoT-based smart 
+parking systems present a practical solution by facilitating real-
+time data monitoring. Live data on parking spaces collected using 
+IoT sensors can be processed with various microcontroller 
+technologies. Computer vision-based smart parking systems 
+employ object detection schemes to automatically map parking 
+spaces in a lot, eliminating the need for manual mapping. Using AI 
+techniques, vast amounts of parking data can be analyzed to 
+identify patterns, enabling intelligent allocation and dynamic 
+scheduling of parking spaces based on demand. These technologies 
+can be used to develop mobile applications that allow drivers to 
+view, reserve, and navigate to available parking spots. This paper 
+aims to study recent research solutions on smart parking 
+management systems that harness IoT, computer vision, and AI. 
+The study provides a comprehensive overview of existing research 
+while offering insights into current technological solutions and 
+suggesting future research directions to improve performance, 
+reduce congestion, and enhance user experience. 
+Keywords—AI, Computer Vision, Internet of Things, Real-time 
+monitoring, Smart Parking, Space management 
+I. INTRODUCTION 
+The rapid urbanization and the increase in the number of 
+vehicles on the roads have intensified the challenges related to 
+parking management in metropolitan areas. Conventional 
+parking systems are proving inadequate in efficiently utilizing 
+available parking spaces, resulting in heightened congestion, 
+longer search times for parking, and environmental concerns. 
+Therefore, addressing these issues is essential to improve the 
+reliability and effectiveness of traditional vision-based systems. 
+Internet of Things (IoT)-based innovative parking systems 
+utilize real-time data from infrared (IR) sensors, ultrasonic 
+sensors, embedded cameras, Radio-Frequency Identification 
+(RFID) technology, and cloud-based applications for real-time 
+monitoring. These systems enhance the user experience by 
+providing live information about parking space availability, 
+enabling 
+automatic 
+space 
+allocation, 
+remote 
+booking 
+capabilities, and comprehensive management services. Even 
+though IoT-based parking systems have many advantages, 
+challenges that must be focused on are network latency, 
+scalability issues, difficulty integrating multiple products, and 
+high installation costs. In computer vision-based systems, 
+emerging technologies have been readily adopted within the 
+realm of deep learning and AI image processing; for example, 
+applications of algorithms, including You Only Look Once 
+(YOLO), Convolutional Neural Networks (CNNs), and 
+OpenCV, have drastically impacted and advanced smart parking 
+technologies. Algorithms for smart parking using these 
+applications with high accuracy (>90%) at a fair cost that adjusts 
+to different environments. Algorithms can learn complex 
+characteristics and adapt to new environments quickly, for 
+example, open spaces. Most importantly, algorithms can adapt 
+based on present information with more training generated in 
+different environments. More recently, Artificial Intelligence 
+(AI) parking management has gained popularity. Smart Parking 
+based on AI will likely transform how a city manages parking. 
+Smart Parking offers an innovative, data-driven approach to 
+managing parking spaces and will sophisticate how cities 
+manage parking spaces. Smart Parking enhances the user 
+experience and optimizes urban transportation efficiencies.  
+This research presents various innovative parking solutions 
+using artificial intelligence, computer vision, and IoT 
+technology. It assesses the performance of intelligent parking 
+systems, highlights the modern-day challenges, and discusses 
+future possibilities for improving the efficiency of smart parking 
+systems. The paper is structured as follows: Section II discusses 
+the review of IoT-enabled intelligent parking monitoring and 
+assistance; Section III reviews innovative parking systems based 
+on computer vision; and Section IV reviews innovative parking 
+systems enhanced by AI. The study will conclude with research 
+gaps, potential future work, and a summary. 
+II. IOT-ENABLED PARKING SYSTEMS – RESEARCH SOLUTIONS 
+Luque-Vega et al. [4] use real-time parking data initially 
+gathered from the Universidad del Valle de México campus, and 
+photographic evidence was evaluated through license plate 
+recognition. The proposed methodology employs Tesseract 
+API-based optical character recognition (OCR) and image 
+processing technology. It was developed using three SPIN-V 
+This research work is partly supported by the United Arab Emirates 
+University, Al Ain, UAE. 
+2025 International Conference on Communication, Computing, Networking, and Control in Cyber-Physical Systems (CCNCPS)
+979-8-3315-9713-9/25/$31.00 ©2025 IEEE
+55
+2025 International Conference on Communication, Computing, Networking, and Control in Cyber-Physical Systems (CCNCPS) | 979-8-3315-9713-9/25/$31.00 ©2025 IEEE | DOI: 10.1109/CCNCPS66785.2025.11135545
+Authorized licensed use limited to: NYSS'S Yeshwantrao Chavan College of Engineering. Downloaded on July 31,2026 at 08:51:33 UTC from IEEE Xplore.  Restrictions apply. 
+sensors and a Raspberry Pi 3, while the entire system was 
+programmed in Python. The systems were tested outdoors in a 
+parking lot. The SEI-UVM solution architecture includes three 
+main components - the monitoring center (known as OBNiSE), 
+the mobile application, and the SPIN-V sensor (the component 
+that serves as the central element of the IoT system). The 
+average response time for the entire process, including database 
+management, sensor measurement, image processing, and 
+application updates, is 6 seconds. The results indicated that the 
+system could recognize license plates under various 
+environmental conditions. 
+Veeramanickam et al. [8] utilize a combination of passive 
+infrared and ultrasonic sensors to identify available parking slots 
+based on the dataset details, which include variables and 
+coordinates. The study employs the First Come, First Served 
+(FCFS) scheduling algorithm to allocate slots to parking lot 
+requests according to users' needs. A pilot project was conducted 
+on the campus of TechFest 2021, where the dataset included the 
+attributes of object_id, parking_lot_id, location coordinates, and 
+timestamps. The tool used NODEMCU as the final hardware 
+solution, and the Blynk platform operated through the cloud for 
+real-time monitoring. This efficient system demonstrates 
+significant time savings in searching 180 parking scenarios 
+during the event's peak hours and enables the cognitive sensors 
+to provide intelligent assistance. 
+The method proposed by Aditya et al. [11] utilizes IoT 
+sensors such as RFID and infrared sensors, and microcontrollers 
+like Raspberry Pi and NodeMCU for the real-time Internet of 
+Things (IoT) data service. The data is collected and stored in 
+AWS RDS, establishing a crucial connection with the system. 
+For instance, Firebase could serve as a real-time events server, 
+which may be particularly useful during launch periods, or it 
+could be significant to note an increase in attendance at a parking 
+space. The proposed IoT architecture discusses three additional 
+sections: real-time data collection, cloud storage, and a mobile 
+application for viewing the parking lot and detecting 
+availability. An IoT-based sensor was developed for testing, 
+demonstrating that parking can be effectively managed and 
+secured, along with real-time data protection. This represents the 
+most significant potential development regarding the parking 
+system, which should free up users' time that is otherwise spent 
+searching for a parking facility. 
+Agarwal et al. [14] utilized vehicle usage search data from 
+the IBM Global Parking Survey and the Centre for Science and 
+Environment studies. As observed,  vehicles remain unused 
+more than 95% of the time, making the consequence quite 
+significant. To provide an urban parking solution, ParkIT 
+incorporates several components and integrates a Wi-Fi module, 
+a Raspberry Pi, an ultrasonic sensor, and an infrared sensor. The 
+infrared sensor ensures that the cars are parked correctly and 
+detects when a vehicle is improperly parked. The ultrasonic 
+sensors ascertain if a car is parked in a designated space by 
+emitting sound waves and receiving the reflected waves, 
+confirming that the space is occupied. The Raspberry Pi gathers 
+data from each sensor, compiles it, and transmits it to a cloud 
+database for real-time parking management. ParkIT also 
+features an Android-based mobile application that allows drivers 
+to locate available parking lots in their local area, book a parking 
+space in advance, cancel bookings, and receive alerts based on 
+location. Testing ParkIT in an experimental environment 
+allowed for controlled parking conditions. The key benefits of 
+using ParkIT included reduced time spent searching for parking 
+spaces and receiving real-time notifications about parking spot 
+availability. 
+Hong et al. [15] utilize a dataset that captures real-time data 
+from ultrasonic sensors embedded in parking lots to detect 
+vehicle presence and rate the system's accuracy. The proposed 
+method integrates the Internet of Things (IoT) and cloud 
+computing with an ultrasonic sensor and NodeMCU 
+microcontroller to create a vehicle sensor. The experimental 
+design involves positioning ultrasonic sensors at parking lot 
+entrances to record real-time data. The data is uploaded to the 
+Adafruit.io cloud server via Wi-Fi. The Arduino IDE was used 
+to program the NodeMCU microcontroller. The outcomes of the 
+experimental tests demonstrate that the sensors achieved 100% 
+accuracy in identifying vehicle presence. Additionally, the 
+system offers a low-cost alternative to existing solutions. Its 
+benefits include reduced time searching for parking spots, fuel 
+savings, and less pollution. 
+Gagan et al. [19] rely on real-time data from infrared (IR) 
+sensors installed in the parking spaces. This data is maintained 
+by Firebase, which utilizes a real-time database. The proposed 
+system incorporates the Internet of Things (IoT), embedded 
+controllers (NodeMCU), and an Android mobile application 
+developed using Android Studio. Users can search for parking 
+availability, book their slots, find directions to their destinations, 
+and process payments through the app. The test bed is a 
+prototype with six tertiary parking slots. The IR sensors detect 
+the presence of a vehicle and transmit that information to 
+Firebase. A mobile application built in Java displays the current 
+status of the parking slots as "vacant" or "occupied" and allows 
+users to book a slot. The system features gate management for 
+entry and exit, utilizing a servo motor to verify car numbers to 
+enable authenticated access. The results illustrate an acceptable 
+success rate for real-time parking management entries. The 
+advantages of a system like this include reduced traffic 
+congestion, fuel savings for drivers, and overall improvements 
+in convenience for urban residents. 
+In the research of Abu-Alsaad et al. [20], the dataset is 
+obtained from sensor data collected by ultrasonic, Passive 
+Infrared (PIR), and infrared sensors. These sensors are 
+connected to a Raspberry Pi via GPIO pins and linked to an ESP 
+7155 chip that serves as the data processor. The sensors transmit 
+data to the IBM MQTT server using MQTT protocols, which 
+provide real-time information on parking space availability. The 
+experimental work took place in a shopping mall parking area. 
+It included a mobile application based on JavaScript, designed 
+to help end users find information about space availability and 
+booking. 
+Yang et al. [21] combine embedded cameras for real-time 
+monitoring, RFID tags and readers for tracking vehicle 
+movements, and Wireless Sensor Networks (WSNs) that 
+integrate low-end and high-end RFID sensor nodes to transmit 
+data. The system uses machine learning algorithms to classify 
+parking space topologies based on stationary positioning data. It 
+employs revised reliability measures to calculate user parking 
+costs, considering distance and the availability of alternative 
+2025 International Conference on Communication, Computing, Networking, and Control in Cyber-Physical Systems (CCNCPS)
+56
+Authorized licensed use limited to: NYSS'S Yeshwantrao Chavan College of Engineering. Downloaded on July 31,2026 at 08:51:33 UTC from IEEE Xplore.  Restrictions apply. 
+
+
+=== File: Smart_Parking_Management_System_for_University.pdf ===
+ 
+Smart Parking Management System for University  
+Jade G. Cuartero 
+Department of Information System 
+Agusan del Sur State College of 
+Agriculture and Technology, Bunawan, 
+Philippines  
+jcuartero@asscat.edu.ph 
+Abstract— University campuses face a parking congestion 
+due to limited space availability and inefficient parking 
+management, 
+leading 
+to 
+wasted 
+time, 
+increased 
+fuel 
+consumption, and traffic congestion. This study developed an 
+intelligent parking management system-integrating image 
+processing for automatic license plate recognition and Dijkstra’s 
+Algorithm to optimize route selection; ensuring drivers reach 
+available slots with minimal delay. The system features real-
+time updates, automated slot reservations, and guided 
+navigation, significantly enhancing efficiency. Evaluation based 
+on ISO/IEC 25010 software quality standards yielded high 
+ratings in functionality (3.30), usability (3.33), reliability (3.18), 
+and efficiency (3.24), indicating strong system performance. The 
+study concludes that integrating automated parking solutions 
+with AI-driven optimization can significantly improve parking 
+space utilization and reduce congestion. Future enhancements 
+include expanding database capacity, upgrading image 
+processing accuracy, and integrating IoT sensors for real-time 
+monitoring, ensuring a more scalable and sustainable parking 
+solution. 
+Keywords—intelligent parking system, image processing, 
+license plate recognition, Dijkstra’s Algorithm, parking 
+optimization, real-time updates, slot reservation, university 
+campus, 
+parking 
+management, 
+fuel 
+efficiency, 
+traffic 
+congestion. 
+I. INTRODUCTION  
+ 
+Parking has become a significant challenge in both 
+urban and rural settings due to increasing vehicle numbers and 
+limited parking spaces. As cities expand and the demand for 
+parking rises, finding available parking spots becomes 
+increasingly difficult, leading to congestion, stress, and 
+wasted time[1]. In university campuses, where the number of 
+students, faculty, and visitors often exceeds the available 
+parking spaces, this issue is even more pronounced. In 
+response to this, intelligent parking systems are being 
+developed to streamline parking operations that utilizes 
+optimization, improve user experiences, and contribute to 
+more sustainable transportation practices[2]. 
+Many existing parking systems rely on manual processes 
+or basic technologies, such as ticket machines and parking 
+attendants, to monitor and manage parking spaces[3]. Some 
+more advanced systems use sensors to detect available slots 
+and provide real-time updates to users. However, these 
+systems still face limitations in terms of scalability, ease of 
+use, and efficiency, particularly in large campuses or crowded 
+areas[4]. Moreover, many systems lack the ability to guide 
+users to the nearest available spot or offer automated access 
+and payment options, which can make the parking process 
+more time-consuming and cumbersome[5]. 
+The current problems with parking systems are 
+compounded by a lack of automation and real-time data. 
+Drivers often waste time searching for an available space, 
+leading to frustration, increased fuel consumption, and traffic 
+congestion[6]. In addition, many parking lots are not equipped 
+to handle high demand during peak hours, resulting in 
+inefficient use of available spaces. These issues are further 
+exacerbated by a lack of coordination between parking 
+providers, leading to missed opportunities for reservation and 
+optimization[7]. 
+This study proposes an intelligent parking management 
+system to address these issues by incorporating image 
+processing technology for automatic license plate recognition 
+and utilizing Dijkstra’s Algorithm to determine the shortest 
+path to available parking spots. The system aims to improve 
+parking space utilization, reduce the time spent searching for 
+spots, and enhance user experience. By integrating real-time 
+data, automated access, and reservation features, the proposed 
+system will not only alleviate congestion and reduce fuel 
+consumption but also offer a more efficient and user-friendly 
+solution to parking management in university campuses. 
+II. RELATED LITERATURE 
+A. Parking Space System 
+A Parking Monitoring System is a technological solution 
+designed to optimize parking operations by employing sensors 
+to monitor parking slots. These systems are tailored to 
+accommodate various categories of vehicles, such as bicycles, 
+cars, vans, and trucks, ensuring that each category parks 
+within its designated zones. Unlike conventional parking 
+setups, modern parking monitoring systems offer greater 
+efficiency[8]. For instance, many contemporary systems 
+utilize dynamic signboards at entry points to display real-time 
+information about slot availability. These indicators often use 
+color-coded signals—green for available, red for occupied, 
+and yellow for reserved—to provide clear and instant updates 
+to users.   
+Advanced parking systems also include integrated parking 
+meters that automate citation issuance. Such systems allow 
+attendants to remotely issue citations, adjust parking rates, and 
+detect malfunctioning meters through diagnostic features. 
+Additionally, these systems reset the meter time to zero once 
+a vehicle vacates the space, thereby ensuring accurate 
+monitoring and payment[9].   
+Another approach involves detectors installed within 
+individual parking spaces. These sensors identify whether a 
+space is occupied or vacant and relay this information to a 
+centralized system. This data can then be visualized using 
+mapping software, enabling drivers to locate available slots 
+Proceedings of the International Conference on Machine Learning and Autonomous Systems (ICMLAS-2025)
+IEEE Xplore Part Number: CFP258A9-ART; ISBN: 979-8-3315-0574-5
+979-8-3315-0574-5/25/$31.00 ©2025 IEEE
+853
+2025 International Conference on Machine Learning and Autonomous Systems (ICMLAS) | 979-8-3315-0574-5/25/$31.00 ©2025 IEEE | DOI: 10.1109/ICMLAS64557.2025.10968731
+Authorized licensed use limited to: NYSS'S Yeshwantrao Chavan College of Engineering. Downloaded on July 31,2026 at 08:51:24 UTC from IEEE Xplore.  Restrictions apply. 
+more efficiently. Similarly, parking space finders provide 
+drivers with real-time data about nearby on-street parking 
+availability, giving them a significant advantage in high-
+demand areas. These systems may also offer metered parking 
+details specific to a driver's current or desired location[10].  
+Computer-based 
+parking 
+systems 
+emphasize 
+the 
+enforcement of parking regulations by integrating electronic 
+meters capable of recognizing and storing user information. 
+These systems often include monitors connected to electronic 
+devices that detect slot occupancy and vehicle movement, 
+thereby 
+streamlining 
+the 
+apprehension 
+of 
+parking 
+violators[11].   
+Centralized parking systems further enhance parking 
+management by facilitating reservation, payment, and 
+enforcement processes. These systems use a central computer 
+to communicate with user and service terminals via a data 
+network. They maintain maps of parking facilities and track 
+user information, which proves especially valuable in 
+security-sensitive areas [12].   
+B. Image Processing 
+Modern computerized parking systems employ advanced 
+technologies to optimize the monitoring and management of 
+parking facilities. These systems often utilize cameras to 
+capture vehicle license plates at entry and exit points, 
+converting plate information into digital signals to record the 
+time of entry, time of exit, and duration of parking. For daily 
+customers, these systems may include automated payment 
+mechanisms, such as currency machines, that open the exit 
+gate upon payment of the appropriate fee[13].  
+Vehicle identification and tracking within parking 
+facilities are further enhanced by techniques such as contour 
+measurement comparisons or Global Positioning System 
+(GPS) integration[14]. These methods allow for precise 
+determination of a vehicle's parking location. Additionally, 
+variable message displays provide motorists with real-time 
+information about parking space availability. Control 
+interfaces translate parking environment dynamics into a 
+computer-based format, enabling the transfer of information 
+via the Internet, email, or facsimile while also storing data for 
+future review.   
+Parking guidance and management systems rely on 
+graphical interfaces to display parking space availability. Such 
+systems often use video image sensing to monitor each 
+parking space, with a single camera capable of observing 
+multiple slots. This information is displayed on strategically 
+located screens, guiding drivers to available spaces efficiently.   
+License plate (LP) detection is a critical component of 
+computerized parking systems, frequently addressed using 
+conventional image processing techniques. For instance, a 
+vertical edge detection algorithm paired with adaptive 
+thresholding achieved a success rate of 91.4% for LP detection 
+in 664 images, with a computational speed of 47.7ms per 
+image. Gabor filters, optimized for varying illumination 
+conditions, demonstrated a 94.4% detection accuracy across 
+933 tested images. The mean shift filtering method and 
+region-based filtering techniques, combined with edge 
+detection and morphological operations, have also shown 
+promising results, with detection rates of 94.12% and 96.6%, 
+respectively.   
+These studies illustrate the significant advancements in 
+computerized parking systems, particularly in license plate 
+detection, vehicle tracking, and user-friendly interfaces. By 
+integrating these technologies, parking management systems 
+can improve operational efficiency, reduce congestion, and 
+enhance the overall parking experience for users[15]. 
+C. Dijkstra Algorithm 
+Dijkstra’s Algorithm is a foundational best-first search 
+algorithm known for its optimality in solving shortest path 
+problems in weighted graphs. It operates under the assumption 
+that the distances di,j between nodes vi and vj are known for all 
+edges ei,j. The algorithm calculates the cost ci, which is defined 
+as the minimum distance required to reach the goal from a 
+specific node vi[16].   
+When applied in the forward direction, the algorithm 
+computes the cost-to-come, representing the minimum cost 
+required to travel from the starting node vstart to vi. Conversely, 
+the backward version of Dijkstra’s Algorithm calculates the 
+cost-to-go, which reflects the minimum cost of traveling from 
+vi to the goal node vgoal. This dual functionality allows for 
+flexibility in its application, enabling the algorithm to address 
+diverse optimization problems effectively[17].   
+D. Rapid Application Development (RAD) Model 
+Rapid Application Development (RAD) is a software 
+development model characterized by its emphasis on 
+prototyping and iterative processes rather than rigid upfront 
+planning. In RAD, the development process itself 
+incorporates the necessary planning, with a strong focus on 
+gathering 
+customer 
+requirements 
+through 
+interactive 
+workshops and focus groups. Prototypes are subjected to 
+early and frequent testing by customers, employing iterative 
+feedback to refine the product. The model also emphasizes 
+reusability of prototype components, continuous integration, 
+and the rapid delivery of functional systems. The success of 
+this model relies heavily on ensuring that the developed 
+prototypes are reusable and adaptable for future iterations.   
+The insights gathered from the reviewed literature 
+contribute significantly to this study, showcasing how 
+parking space systems have evolved over generations through 
+both their advantages and limitations. These advancements, 
+applied to modern societal needs, highlight the importance of 
+adaptive and efficient parking solutions. The researcher 
+strongly believes that implementing such systems will have a 
+profound and transformative impact, addressing critical 
+challenges in parking management with innovative 
+approaches rooted in the principles of rapid development and 
+iterative improvement. 
+III. TECHNICAL BACKGROUND 
+Figure 1 shows the system architecture of the study. It 
+shows that the process should have displayed slot available at 
+the main entrance of the parking area, which is visible to 
+clients.  The image processing verifies the user plate number 
+in the database. The admin module contains username and 
+password to access in which the admin can approve the newly 
+registered clients and change the information if some changes 
+occurred. The system has a database to allow changes in 
+saving the information and transaction of an individual client. 
+ 
+Proceedings of the International Conference on Machine Learning and Autonomous Systems (ICMLAS-2025)
+IEEE Xplore Part Number: CFP258A9-ART; ISBN: 979-8-3315-0574-5
+979-8-3315-0574-5/25/$31.00 ©2025 IEEE
+854
+Authorized licensed use limited to: NYSS'S Yeshwantrao Chavan College of Engineering. Downloaded on July 31,2026 at 08:51:24 UTC from IEEE Xplore.  Restrictions apply. 
+
+
+=== File: Smart_Parking_System_Using_YOLO_ANPR_and_MQTT_with_Artificial_Intelligence_Features.pdf ===
+Smart Parking System using YOLO, ANPR and 
+MQTT with Artificial Intelligence Features  
+ 
+Krrish Yadav  
+School of Computer Science and 
+Engineering 
+ Vellore Institute of Technology 
+Chennai, India 
+krrish.yadav2021@vitstudent.ac.in 
+  
+ 
+Sritama Roy* 
+School of Electronics Engineering 
+Vellore Institute of Technology 
+Chennai, India 600127 
+sritama.roy@gmail.com 
+ 
+*Corresponding Author 
+Abstract— Smart parking systems leverage advanced 
+technologies to optimize parking space utilization and enhance 
+user experience. This research paper explores the design, 
+implementation, and evaluation of a smart parking system 
+aimed at improving accessibility and security in urban parking 
+facilities. It utilizes real-time sensor data to provide accurate 
+parking availability information and empowers users to book 
+slots through a secure mobile web app. The app integrates 
+user-friendly navigation to guide drivers to their booked spots. 
+OTP generation bolsters security, preventing unauthorized 
+parking occupancy. One of the most significant and difficult 
+problems in image-based sequence recognition is scene text 
+recognition, which is the focus of this study's investigation. A 
+brand-new neural network architecture is put forth that 
+unifies 
+transcription, 
+sequence 
+modelling, 
+and 
+feature 
+extraction into a single framework. It performs admirably in 
+both lexicon-free and lexicon-based scene text recognition tasks 
+and is not restricted to any predefined lexicon. It produces a 
+much more manageable and effective model, making it more 
+suitable for real-world application scenarios.  
+Keywords— 
+Smart 
+parking, 
+App 
+development, 
+OTP 
+generation, text recognition, Neural network. 
+I. INTRODUCTION  
+Effective management of parking spaces in urban 
+areas is facing significant challenges due to the growing 
+urbanization and vehicle ownership. Because traditional 
+parking management systems don't provide drivers with 
+real-time information about available parking spaces, 
+drivers frequently cause traffic jams, frustration, and wasted 
+time [1]. Smart parking systems, which make use of cutting-
+edge technologies like the Internet of Things (IoT), mobile 
+applications, and data analytics to maximize parking space 
+utilization and improve user experience, have emerged as 
+viable solutions to these problems [2]. In order to increase 
+accessibility and security in urban parking facilities, the 
+research investigates the conception and application of a 
+smart parking system.  The system combines Internet of 
+Things (IoT)-based sensors placed in parking lots to track 
+and identify available spots in real-time. The development 
+of a mobile web application, is easy to use, allows drivers to 
+view and reserve parking spaces from a distance. In order to 
+efficiently direct users from the entry point to their reserved 
+parking space, the application also offers navigation 
+assistance. The creation of one-time passwords (OTPs) for 
+every reservation is a crucial component of the suggested 
+smart parking system, as it guarantees security and prohibits 
+unauthorised use of reserved spaces. Performance analysis, 
+which includes evaluations of parking space utilization, user 
+satisfaction, and overall system efficiency, will be used to   
+determine how effective the system is. The goal of this 
+study is to provide important new understandings about how 
+to use technology to solve urban parking issues and enhance 
+transportation infrastructure. Urban areas can promote more 
+efficient use of parking spaces, lessen congestion, and 
+improve the general quality of urban life for both residents 
+and visitors by improving parking accessibility and security 
+through a smart parking system. Recently, a strong 
+resurgence of neural networks in the field of vision has been 
+attributed to the remarkable success of deep neural network 
+models, also known as Deep Convolutional Neural 
+Networks, or CNNs. Avoiding accidents and parking are 
+two areas where CNNs are especially helpful [3]. In this 
+work, the aim is to tackle image-based sequence 
+recognition, a longstanding issue in computer vision. 
+However, the majority of recent research on deep neural 
+networks has concentrated on object category detection or 
+classification. Stable visual objects in the real world include 
+musical scores, scene texts, and handwritten notes. Usually, 
+these items appear in a series as opposed to one at a time. 
+Sequence-like object recognition usually requires the system 
+to predict more than one object label, as opposed to just one, 
+unlike general object recognition. As such, the recognition 
+of such objects is naturally framed as a sequence recognition 
+problem. Another distinguishing feature of sequence-like 
+objects is that their lengths can vary significantly [4]. The 
+object detection features are used to detect the number plate 
+of the car in the parking zone. 
+II. LITERATURE REVIEW 
+"IoT Based Smart Car Parking System" by Khanna et.al., 
+[5] have proposed an Internet of Things (IoT)-powered 
+smart car parking system that provides real-time data on 
+parking spot availability. The system has attempted to 
+minimize the amount of time spent searching, the amount of 
+fuel used, and the amount of pollution produced by 
+providing users with simple access to information about 
+nearby parking slots. In addition to other sensors, the 
+proposed system made use of NodeMCU, RFID, and IR 
+sensors for efficient parking management.  
+"IoT Based Smart Parking System" by Vimala Devi K 
+et.al., [6] have discussed the need for efficient parking 
+solutions and how the growing population was creating 
+traffic congestion. The proposed project was an Internet of 
+Things (IoT)-based smart parking system that offers users 
+real-time information about parking space availability along 
+with the ability to view and select available slots. By 
+Proceedings of the Third International Conference on Intelligent Data Communication Technologies and Internet of Things (IDCIoT-2025)
+IEEE Xplore Part Number: CFP25CV1-ART; ISBN: 979-8-3315-2754-9
+979-8-3315-2754-9/25/$31.00 ©2025 IEEE
+948
+2025 3rd International Conference on Intelligent Data Communication Technologies and Internet of Things (IDCIoT) | 979-8-3315-2754-9/25/$31.00 ©2025 IEEE | DOI: 10.1109/IDCIOT64235.2025.10914954
+Authorized licensed use limited to: NYSS'S Yeshwantrao Chavan College of Engineering. Downloaded on July 31,2026 at 08:45:50 UTC from IEEE Xplore.  Restrictions apply. 
+reducing the amount of time and gas wasted searching for 
+parking spaces, the system has made an effort to address the 
+problem of parking in urban areas.  
+"Conceptual approach on smart car parking system for 
+industry 4.0 internet of things assisted networks" by Suthir S 
+et. al., [7] have provided a workable way to find available 
+spaces and manage vehicle traffic in complex multi-story 
+parking structures. Because the system used infrared sensors 
+to detect vehicles, it was suitable for parking lots, shopping 
+centres, and IT hubs. This reduced search time and provided 
+drivers with visual feedback. 
+"Smart Parking System using IoT" by Elakya. R [8] have 
+suggested an IoT-powered smart parking system to 
+effectively manage parking spots. It made use of cloud-
+based services for real-time updates, RFID technology for 
+vehicle security, and wireless access. The system's goals 
+were to cut down on user wait times and the amount of 
+gasoline wasted looking for parking spots. 
+“Deep learning based Mobile Application Design for 
+smart parking” by Canli et.al., [9] have suggested that For 
+more sustainable cities, creative smart parking systems were 
+required, thanks to the Internet of Things (IoT) and smart 
+city ecosystems. It took longer to find parking spots in cities 
+due to the annual increase in the number of vehicles. To 
+lessen the issue of looking for parking spots, a brand-new, 
+deep learning-based mobile smart parking application was 
+created for this study. To predict the parking space, a deep 
+learning-based service using long short-term memory 
+(LSTM) has been developed within the application. Here, 
+the user's mobile device provided dynamic access to the 
+previously created LSTM-based model, and by entering the 
+necessary parameters, the mobile device displays the parks' 
+occupancy rates at the desired location [10], [11]. 
+“Smart Parking system using MQTT Communication 
+Protocol and IBM Cloud” by Ashhwath C et.al., [12] have 
+NodeMCU and IBM Cloud were used to automate the 
+parking process by tracking metrics like distance and 
+available parking spaces. The MQTT protocol was used to 
+send the data to Node-RED after the distance has been 
+measured. Anywhere in the world can view availability with 
+the Node-RED dashboard. The area was empty if the 
+distance was too great. The owner or person in charge of the 
+parking lot was also informed if the parking area was 
+completely 
+occupied. 
+IFTTT 
+and 
+Node-RED 
+were 
+combined to achieve this. 
+III. PROPOSED SYSTEM 
+The research methodology involves a combination of 
+literature review, system design, prototype development, 
+and empirical evaluation. The eﬀectiveness and feasibility 
+of the proposed smart parking system will be demonstrated 
+through simulation studies and real-world deployment in a 
+selected urban parking facility. The outcomes of this 
+research aim to contribute valuable insights into leveraging 
+technology for addressing urban parking challenges and 
+improving overall transportation infrastructure. Fig. 1 is 
+showing the circuit implementation of smart parking system 
+using Tinker cad software.  
+The goal of this study is to create a mobile web 
+application that uses sensor-based technologies to enable 
+real-time monitoring and reservation of parking space 
+availability. The following are the main features of the 
+suggested system: 
+A. Parking Space Monitoring with Sensors: 
+-IoT sensors are positioned throughout the parking lot in 
+specific parking spots. 
+-These sensors identify and track each parking space's 
+occupancy status in real time. 
+-The sensor data is sent to a centralized server or database 
+on a continuous basis. 
+B. Mobile Web Application for User Interaction: 
+-The smart parking system can be accessed by users via a 
+mobile web application. 
+-Real-time parking availability information is displayed in 
+an easy-to-use interface by the application. 
+-Viewing the available parking spaces allows users to 
+choose their preferred spot based on its location and 
+availability. 
+C. Parking Slot Reservation: 
+-Once a parking spot is chosen, users use the mobile app to 
+start the booking process. 
+-To guarantee the reserved spot, the system creates a special 
+one-time password (OTP) linked to the booking. 
+D. Navigation and Guidance: 
+-Users who book a parking spot successfully receive 
+navigational instructions through the mobile application. 
+-Users are guided from the entry point to their reserved 
+parking space within the parking facility using mapping and 
+GPS technologies. 
+E. Secure Access and Authentication: 
+-Users must show the generated OTP at the entry point in 
+order to gain access to the reserved parking space. 
+-In order to validate the reservation and provide access to 
+the assigned parking space, the system confirms the OTP. 
+ 
+F. Real-time Updates and Notiﬁcations: 
+- Users can receive real-time updates and notifications from 
+the system about the status of their parking reservations. 
+-Reminders, navigational changes, and notifications of any 
+modifications to parking availability are examples of 
+updates. 
+G. Performance 
+Monitoring 
+and 
+Optimization: 
+-User interactions and parking space utilization are 
+continuously tracked by the system. 
+-In order to maximize parking operations, raise user 
+satisfaction, and pinpoint areas in need of system 
+improvement, performance data is examined. 
+ 
+By integrating IoT sensors, mobile technology, navigation 
+tools, and secure authentication methods, the proposed 
+smart parking system oﬀers a comprehensive solution to 
+streamline parking management, enhance accessibility, and 
+improve overall eﬃciency within urban parking facilities. 
+H. Maintaining the Integrity of the Specifications 
+This measurement, along with others, is intentional; the 
+specifications anticipate the paper functioning as a 
+Proceedings of the Third International Conference on Intelligent Data Communication Technologies and Internet of Things (IDCIoT-2025)
+IEEE Xplore Part Number: CFP25CV1-ART; ISBN: 979-8-3315-2754-9
+979-8-3315-2754-9/25/$31.00 ©2025 IEEE
+949
+Authorized licensed use limited to: NYSS'S Yeshwantrao Chavan College of Engineering. Downloaded on July 31,2026 at 08:45:50 UTC from IEEE Xplore.  Restrictions apply. 
+
+
