@@ -46,7 +46,6 @@ temp_*.txt
 "get Started audio.mp3"
 
 # Docker (Not used for local development)
-docker-compose.yml
 docker-compose*.yml
 Dockerfile
 **/Dockerfile
@@ -58,3 +57,4 @@ backend/database.db
 *.db
 *.sqlite
 *.sqlite3
+frontend/test-login.cjs
