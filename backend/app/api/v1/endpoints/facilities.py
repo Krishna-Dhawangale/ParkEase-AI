@@ -59,6 +59,14 @@ async def create_facility(facility_in: dict, db: AsyncSession = Depends(get_db))
     if not tenant_id:
         raise HTTPException(status_code=400, detail="tenantId is required")
 
+    # Determine base_price_per_hour from multiple possible sources in the payload
+    price = (
+        facility_in.get("base_price_per_hour")
+        or facility_in.get("basePricePerHour")
+        or (facility_in.get("pricing", {}) or {}).get("hourlyRate")
+        or 10.0
+    )
+
     facility = Facility(
         id=fac_id,
         tenant_id=tenant_id,
@@ -71,6 +79,9 @@ async def create_facility(facility_in: dict, db: AsyncSession = Depends(get_db))
         latitude=float(facility_in.get("latitude", 0)) if facility_in.get("latitude") else None,
         longitude=float(facility_in.get("longitude", 0)) if facility_in.get("longitude") else None,
         capacity=facility_in.get("totalCapacity", 0),
+        base_price_per_hour=float(price),
+        currency=facility_in.get("currency", "INR"),
+        is_active=facility_in.get("is_active", True),
         status=facility_in.get("status", "DRAFT")
     )
     created = await repo.create_facility(facility)
@@ -111,6 +122,18 @@ async def update_facility(facility_id: str, data: dict, db: AsyncSession = Depen
         facility.capacity = int(data["totalCapacity"])
     if "capacity" in data:
         facility.capacity = int(data["capacity"])
+    if "base_price_per_hour" in data:
+        facility.base_price_per_hour = float(data["base_price_per_hour"])
+    if "basePricePerHour" in data:
+        facility.base_price_per_hour = float(data["basePricePerHour"])
+    if "currency" in data:
+        facility.currency = data["currency"]
+    if "is_active" in data:
+        facility.is_active = bool(data["is_active"])
+    
+    if "pricing" in data and isinstance(data["pricing"], dict):
+        if "hourlyRate" in data["pricing"]:
+            facility.base_price_per_hour = float(data["pricing"]["hourlyRate"])
 
     updated = await repo.update_facility(facility)
     await db.commit()
@@ -151,21 +174,36 @@ async def save_digital_twin(facility_id: str, payload: dict, publish: bool = Fal
         "facilityId": facility_id
     })
     
-    if publish and "project" in payload:
+    # Sync floors and slots to PostgreSQL on EVERY save (not just publish)
+    # This ensures new facilities' slots are immediately available for booking
+    if "project" in payload:
         project = payload["project"]
         floors = project.get("floors", [])
         total_capacity = 0
         
         for floor_data in floors:
-            floor_id = floor_data.get("id")
+            # Make floor_id unique per facility to avoid PK collisions
+            raw_floor_id = floor_data.get("id")
+            floor_id = raw_floor_id
+            if raw_floor_id and not raw_floor_id.startswith("fl_"):
+                floor_id = f"fl_{facility_id[:8]}_{raw_floor_id}"
+            
             floor_name = floor_data.get("name")
             level = floor_data.get("level", 1)
             objects = floor_data.get("objects", [])
             
-            # Upsert Floor
+            # Check if floor exists (try both prefixed and raw ID)
             stmt = select(Floor).where(Floor.id == floor_id, Floor.facility_id == facility_id)
             result = await db.execute(stmt)
             floor = result.scalar_one_or_none()
+            
+            if not floor:
+                stmt2 = select(Floor).where(Floor.id == raw_floor_id, Floor.facility_id == facility_id)
+                result2 = await db.execute(stmt2)
+                floor = result2.scalar_one_or_none()
+                if floor:
+                    floor_id = raw_floor_id
+            
             if not floor:
                 floor = Floor(id=floor_id, facility_id=facility_id, name=floor_name, level=level)
                 db.add(floor)
@@ -189,8 +227,9 @@ async def save_digital_twin(facility_id: str, payload: dict, publish: bool = Fal
             floor.capacity = floor_capacity
             
             for slot_data in slots_data:
-                slot_id = slot_data.get("id")
-                slot_name = slot_data.get("text") or slot_data.get("name") or slot_id[:6]
+                raw_slot_id = slot_data.get("id")
+                slot_id = raw_slot_id if raw_slot_id.startswith(f"{facility_id[:8]}_") else f"{facility_id[:8]}_{raw_slot_id}"
+                slot_name = slot_data.get("text") or slot_data.get("name") or raw_slot_id[:6]
                 
                 slot_type = "STANDARD"
                 if "ev" in slot_data.get("type", ""): slot_type = "EV"
@@ -214,11 +253,11 @@ async def save_digital_twin(facility_id: str, payload: dict, publish: bool = Fal
                 db.add(new_slot)
                 
         facility.capacity = total_capacity
-        
+    
+    if publish:
         await db.commit()
         await manager.broadcast_to_facility(facility_id, {"event": "DIGITAL_TWIN_PUBLISHED"})
         await manager.broadcast_to_facility("global", {"type": "FACILITY_UPDATED"})
-        
     else:
         await db.commit()
         

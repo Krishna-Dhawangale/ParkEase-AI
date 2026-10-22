@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import {
   Search,
@@ -44,6 +44,13 @@ interface Customer {
 
 const mockCustomers: Customer[] = [];
 
+const calculateTier = (totalSpent: number): CustomerTier => {
+  if (totalSpent > 10000) return 'Platinum';
+  if (totalSpent > 5000) return 'Gold';
+  if (totalSpent > 1000) return 'Silver';
+  return 'Regular';
+};
+
 const tierConfig: Record<CustomerTier, { color: string; bg: string }> = {
   Regular: { color: 'text-slate-600 dark:text-slate-400', bg: 'bg-slate-100 dark:bg-slate-800' },
   Silver: { color: 'text-slate-700 dark:text-slate-300', bg: 'bg-slate-200 dark:bg-slate-700' },
@@ -62,10 +69,45 @@ const Users = () => {
   const [search, setSearch] = useState('');
   const [filterTier, setFilterTier] = useState<'All' | CustomerTier>('All');
   const [page, setPage] = useState(1);
+  const [customers, setCustomers] = useState<Customer[]>(mockCustomers);
+  const [isLoading, setIsLoading] = useState(true);
   const perPage = 8;
 
+  useEffect(() => {
+    const fetchCustomers = async () => {
+      try {
+        const { ApiClient } = await import('../../../lib/api-client');
+        const res = await ApiClient.get<any>('/tenants/me/customers');
+        const data = res?.data || [];
+        
+        const mapped = data.map((u: any, idx: number) => ({
+          id: u.id,
+          name: `${u.first_name} ${u.last_name}`.trim() || 'Guest',
+          email: u.email || 'N/A',
+          phone: u.phone || 'N/A',
+          vehicle: 'App Customer',
+          vehicleType: 'Car',
+          tier: calculateTier(u.total_spent),
+          totalBookings: u.total_bookings,
+          totalSpent: `₹${u.total_spent}`,
+          lastVisit: u.last_visit ? new Date(u.last_visit).toLocaleDateString() : 'N/A',
+          joinDate: u.created_at ? new Date(u.created_at).toLocaleDateString() : 'N/A',
+          isActive: u.account_status === 'ACTIVE',
+          avatar: avatarColors[idx % avatarColors.length]
+        }));
+        
+        setCustomers(mapped);
+      } catch (e) {
+        console.error('Failed to fetch customers:', e);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchCustomers();
+  }, []);
+
   const filtered = useMemo(() => {
-    return mockCustomers.filter((c) => {
+    return customers.filter((c) => {
       const matchSearch = c.name.toLowerCase().includes(search.toLowerCase()) || c.vehicle.toLowerCase().includes(search.toLowerCase()) || c.email.toLowerCase().includes(search.toLowerCase());
       const matchTier = filterTier === 'All' || c.tier === filterTier;
       return matchSearch && matchTier;
@@ -75,12 +117,15 @@ const Users = () => {
   const totalPages = Math.ceil(filtered.length / perPage);
   const paginated = filtered.slice((page - 1) * perPage, page * perPage);
 
-  const counts = useMemo(() => ({
-    total: mockCustomers.length,
-    active: mockCustomers.filter((c) => c.isActive).length,
-    platinum: mockCustomers.filter((c) => c.tier === 'Platinum').length,
-    totalRevenue: '₹0',
-  }), []);
+  const counts = useMemo(() => {
+    const totalSpentValue = customers.reduce((acc, c) => acc + parseInt(c.totalSpent.replace('₹', '') || '0'), 0);
+    return {
+      total: customers.length,
+      active: customers.filter((c) => c.isActive).length,
+      platinum: customers.filter((c) => c.tier === 'Platinum').length,
+      totalRevenue: `₹${totalSpentValue}`,
+    };
+  }, [customers]);
 
   return (
     <div className="min-h-screen space-y-6 pb-12">

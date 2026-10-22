@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>IoT Component Diagram</title>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({ startOnLoad: true, theme: 'default' });
+  </script>
+  <style>
+    body {
+      background: white;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 50px;
+    }
+  </style>
+</head>
+<body>
+  <div class="mermaid">
+    flowchart TD
+        classDef mcu fill:#FFEBEE,stroke:#C62828,stroke-width:2px,color:#B71C1C;
+        classDef io fill:#FFF3E0,stroke:#EF6C00,stroke-width:2px,color:#E65100;
+        classDef cloud fill:#E8F5E9,stroke:#2E7D32,stroke-width:2px,color:#1B5E20;
+
+        Keypad["4x4 Matrix Keypad<br>(User OTP Input)"]:::io
+        MCU["ESP8266 NodeMCU<br>(Edge Controller)"]:::mcu
+        LCD["16x2 I2C LCD<br>(Status Display)"]:::io
+        Servo["SG90 Micro Servo<br>(Barrier Gate)"]:::io
+        API["FastAPI Backend Cloud<br>(/api/v1/iot/verify)"]:::cloud
+
+        Keypad -->|Digital Read| MCU
+        MCU <-->|HTTP POST over Wi-Fi| API
+        MCU -->|I2C Data| LCD
+        MCU -->|PWM Signal (180° to 90°)| Servo
+  </div>
+</body>
+</html>

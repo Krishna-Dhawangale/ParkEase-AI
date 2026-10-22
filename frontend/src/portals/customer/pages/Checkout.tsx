@@ -111,6 +111,7 @@ export function Checkout() {
   const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingError, setBookingError] = useState<string | null>(null);
+  const [paymentResult, setPaymentResult] = useState<'success' | 'failed' | null>(null);
 
   // --- Vehicles State ---
   const [vehicles, setVehicles] = useState<Vehicle[]>(() => {
@@ -206,6 +207,15 @@ export function Checkout() {
         };
         const result = await SlotService.getAvailableSlots(params);
         setSlots(result);
+        
+        // Clear selected slot if it's no longer available for the new date/time
+        setSelectedSlotId(prev => {
+          if (prev && !result.find(s => s.id === prev && s.isBookable)) {
+            return null;
+          }
+          return prev;
+        });
+
         // Auto-select pre-selected slot or first available
         if (preSelectedSlotId) {
           const found = result.find(s => s.id === preSelectedSlotId && s.isBookable);
@@ -214,6 +224,7 @@ export function Checkout() {
       } catch (err) {
         console.error('Failed to fetch slots:', err);
         setSlots([]);
+        setSelectedSlotId(null);
       } finally {
         setLoadingSlots(false);
       }
@@ -224,9 +235,31 @@ export function Checkout() {
 
   // Selected slot info
   const selectedSlot = slots.find(s => s.id === selectedSlotId);
-  const slotRate = selectedSlot?.pricePerHour ?? basePricePerHour;
-  const parkingCharges = Math.ceil(slotRate * durationHours * 100) / 100;
-  const convenienceFee = 5.00;
+  
+  // Find facility pricing if it was configured by client admin
+  let facilityPricing = null;
+  try {
+    const raw = localStorage.getItem('parkease_mock_client_facilities');
+    if (raw) {
+      const facs = JSON.parse(raw);
+      const fac = facs.find((f: any) => f.id === facilityId);
+      if (fac && fac.pricing) {
+        facilityPricing = fac.pricing;
+      }
+    }
+  } catch (e) {}
+
+  const hourlyRate = facilityPricing?.hourlyRate || basePricePerHour;
+  const minCharge = facilityPricing?.minimumCharge || 0;
+  const maxCharge = facilityPricing?.dailyMaximum || Infinity;
+  
+  // Calculate based on client config
+  let calculatedCharges = hourlyRate * durationHours;
+  if (calculatedCharges < minCharge) calculatedCharges = minCharge;
+  if (calculatedCharges > maxCharge && durationHours <= 24) calculatedCharges = maxCharge;
+
+  const parkingCharges = Math.ceil(calculatedCharges * 100) / 100;
+  const convenienceFee = 0; // Removed manual fee as requested
   const totalAmount = parkingCharges + convenienceFee;
 
   // --- Step 2: Create Booking (PENDING_PAYMENT) ---
@@ -266,6 +299,7 @@ export function Checkout() {
 
     setBookingLoading(true);
     setBookingError(null);
+    setPaymentResult(null);
 
     try {
       // 1. Get Order from Backend
@@ -288,12 +322,15 @@ export function Checkout() {
               razorpay_signature: response.razorpay_signature
             });
             
-            // 4. Fetch the confirmed booking to get the QR code
+            // 4. Fetch the confirmed booking to get the QR code + OTP
             const confirmed = await BookingService.getBooking(createdBooking.id);
             setConfirmedBooking(confirmed);
+            setPaymentResult('success');
             setStep(3);
           } catch (err: any) {
             setBookingError(err.message || 'Payment verification failed');
+            setPaymentResult('failed');
+            setStep(3);
           } finally {
             setBookingLoading(false);
           }
@@ -302,6 +339,8 @@ export function Checkout() {
           ondismiss: function () {
             setBookingLoading(false);
             setBookingError('Payment was cancelled by the user');
+            setPaymentResult('failed');
+            setStep(3);
           }
         },
         theme: {
@@ -314,12 +353,16 @@ export function Checkout() {
       rzp.on('payment.failed', function (response: any) {
         setBookingLoading(false);
         setBookingError(response.error.description || 'Payment failed');
+        setPaymentResult('failed');
+        setStep(3);
       });
       rzp.open();
 
     } catch (err: any) {
       setBookingLoading(false);
       setBookingError(err.message || 'Payment initiation failed');
+      setPaymentResult('failed');
+      setStep(3);
     }
   };
 
@@ -431,15 +474,35 @@ export function Checkout() {
               <div className="flex-[1.2]">
                 <p className="text-sm font-medium text-gray-500 mb-4">Entry Time</p>
                 <div className="grid grid-cols-3 gap-2">
-                  {['07:00 AM', '08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '01:00 PM', '02:00 PM', '03:00 PM', '04:00 PM', '05:00 PM', '06:00 PM', '07:00 PM', '08:00 PM', '09:00 PM'].map(time => (
-                    <div 
-                      key={time}
-                      onClick={() => setSelectedTime(time)}
-                      className={`border rounded-lg py-2 text-center text-xs font-medium cursor-pointer transition-colors ${selectedTime === time ? 'bg-black border-black text-white' : 'border-gray-200 text-gray-700 hover:border-black'}`}
-                    >
-                      {time}
-                    </div>
-                  ))}
+                  {['07:00 AM', '08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '01:00 PM', '02:00 PM', '03:00 PM', '04:00 PM', '05:00 PM', '06:00 PM', '07:00 PM', '08:00 PM', '09:00 PM'].map(time => {
+                    // Check if this time slot has already passed for today
+                    const isToday = selectedDate.toDateString() === new Date().toDateString();
+                    let isPast = false;
+                    if (isToday) {
+                      const [tp, ap] = time.split(' ');
+                      const [h, m] = tp.split(':').map(Number);
+                      let slotHour = h;
+                      if (ap === 'PM' && h !== 12) slotHour += 12;
+                      if (ap === 'AM' && h === 12) slotHour = 0;
+                      const now = new Date();
+                      isPast = slotHour <= now.getHours();
+                    }
+                    return (
+                      <div 
+                        key={time}
+                        onClick={() => !isPast && setSelectedTime(time)}
+                        className={`border rounded-lg py-2 text-center text-xs font-medium transition-colors ${
+                          isPast 
+                            ? 'border-gray-100 text-gray-300 bg-gray-50 cursor-not-allowed line-through' 
+                            : selectedTime === time 
+                            ? 'bg-black border-black text-white cursor-pointer' 
+                            : 'border-gray-200 text-gray-700 hover:border-black cursor-pointer'
+                        }`}
+                      >
+                        {time}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -656,35 +719,179 @@ export function Checkout() {
         </div>
         )}
         
-        {/* Step 3 — Confirmation */}
-        {step === 3 && confirmedBooking && (
+        {/* Step 3 — Payment Result Popup */}
+        {step === 3 && (
         <div className="flex-[1.5] space-y-6">
-          <Card className="p-8 text-center flex flex-col items-center justify-center h-full min-h-[400px]">
-            <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mb-6">
-              <Check className="w-10 h-10 text-emerald-600" />
-            </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Booking Confirmed!</h2>
-            <p className="text-gray-500 mb-4 max-w-md">
-              Your parking slot <strong>{confirmedBooking.slotName}</strong> at <strong>{confirmedBooking.facilityName}</strong> has been booked.
-            </p>
+          {/* Full-screen overlay popup */}
+          <AnimatePresence>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+            >
+              <motion.div
+                initial={{ scale: 0.8, opacity: 0, y: 30 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                transition={{ type: 'spring', duration: 0.6, bounce: 0.3 }}
+                className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl overflow-hidden"
+              >
+                {paymentResult === 'success' && confirmedBooking ? (
+                  /* ─── SUCCESS STATE ─── */
+                  <div className="p-8 text-center">
+                    {/* Animated checkmark */}
+                    <motion.div
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      transition={{ type: 'spring', delay: 0.2, duration: 0.5 }}
+                      className="w-24 h-24 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-6"
+                    >
+                      <motion.div
+                        initial={{ scale: 0 }}
+                        animate={{ scale: 1 }}
+                        transition={{ delay: 0.5, type: 'spring' }}
+                      >
+                        <Check className="w-12 h-12 text-emerald-600" strokeWidth={3} />
+                      </motion.div>
+                    </motion.div>
 
-            {/* QR Code */}
-            {confirmedBooking.qrCodeToken && (
-              <div className="bg-gray-50 rounded-2xl p-5 border border-gray-200 mb-6 inline-block">
-                <QRCodeSVG value={confirmedBooking.qrCodeToken} size={120} level="H" />
-                <p className="text-[10px] font-mono font-bold text-gray-500 mt-2">{confirmedBooking.id}</p>
-              </div>
-            )}
-            
-            <div className="flex gap-3">
-              <Button variant="primary" className="h-12 px-8 text-base shadow-sm" onClick={() => setStep(4)}>
-                Start Navigation <Navigation className="w-4 h-4 ml-2" />
-              </Button>
-              <Button variant="outline" className="h-12 px-6" onClick={() => navigate('/customer/bookings')}>
-                View My Bookings
-              </Button>
-            </div>
-          </Card>
+                    <motion.h2
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.4 }}
+                      className="text-2xl font-black text-gray-900 mb-2"
+                    >
+                      Booking Confirmed!
+                    </motion.h2>
+                    <motion.p
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ delay: 0.5 }}
+                      className="text-gray-500 mb-6 text-sm"
+                    >
+                      Your spot <strong>{confirmedBooking.slotName}</strong> at <strong>{confirmedBooking.facilityName}</strong> is reserved.
+                    </motion.p>
+
+                    {/* Mini Ticket Preview */}
+                    <motion.div
+                      initial={{ opacity: 0, y: 15 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.6 }}
+                      className="bg-gray-50 rounded-2xl p-5 border border-gray-200 mb-6 text-left"
+                    >
+                      <div className="flex items-start gap-4">
+                        {/* QR Code — readable text */}
+                        <div className="bg-white p-2 rounded-xl border border-gray-200 shadow-sm shrink-0">
+                          <QRCodeSVG
+                            value={[
+                              `PARKEASE GATE PASS`,
+                              `Owner: ${confirmedBooking.ownerName || 'N/A'}`,
+                              `Vehicle: ${confirmedBooking.vehiclePlate}`,
+                              confirmedBooking.vehicleModel ? `Model: ${confirmedBooking.vehicleModel}${confirmedBooking.vehicleColor ? ' | ' + confirmedBooking.vehicleColor : ''}` : '',
+                              `Slot: ${confirmedBooking.slotName || 'N/A'}`,
+                              confirmedBooking.gateOtp ? `OTP: ${confirmedBooking.gateOtp}` : '',
+                              `ID: ${confirmedBooking.id}`,
+                            ].filter(Boolean).join('\n')}
+                            size={90}
+                            level="M"
+                          />
+                        </div>
+                        <div className="flex-1 min-w-0 space-y-1.5">
+                          <p className="text-[10px] font-mono font-bold text-gray-400 uppercase">{confirmedBooking.id}</p>
+                          <p className="font-bold text-gray-900 text-sm truncate">{confirmedBooking.facilityName}</p>
+                          <div className="flex items-center gap-2 text-xs text-gray-500">
+                            <MapPin className="w-3 h-3" />
+                            <span>{confirmedBooking.floorName} • {confirmedBooking.slotName}</span>
+                          </div>
+                          <div className="flex items-center gap-2 text-xs text-gray-500">
+                            <Car className="w-3 h-3" />
+                            <span>{confirmedBooking.vehiclePlate}</span>
+                            {confirmedBooking.vehicleModel && (
+                              <span className="text-gray-400">• {confirmedBooking.vehicleModel}</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* OTP Display */}
+                      {confirmedBooking.gateOtp && (
+                        <div className="mt-4 pt-3 border-t border-gray-200">
+                          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Gate Verification OTP</p>
+                          <div className="flex items-center gap-2">
+                            {confirmedBooking.gateOtp.split('').map((digit, i) => (
+                              <div key={i} className="w-10 h-12 bg-black text-white rounded-xl flex items-center justify-center text-xl font-black">
+                                {digit}
+                              </div>
+                            ))}
+                            <div className="ml-2 text-[10px] text-gray-400 leading-tight">
+                              Share this OTP<br/>at parking gate
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </motion.div>
+
+                    {/* Action Buttons */}
+                    <div className="flex gap-3">
+                      <Button
+                        variant="primary"
+                        className="flex-1 h-12 text-sm font-bold shadow-lg"
+                        onClick={() => navigate('/customer/bookings', { state: { selectBookingId: confirmedBooking.id } })}
+                      >
+                        <Ticket className="w-4 h-4 mr-2" />
+                        View Full Ticket
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="h-12 px-5"
+                        onClick={() => navigate('/customer/search')}
+                      >
+                        Done
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  /* ─── FAILED STATE ─── */
+                  <div className="p-8 text-center">
+                    <motion.div
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      transition={{ type: 'spring', delay: 0.2 }}
+                      className="w-24 h-24 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-6"
+                    >
+                      <X className="w-12 h-12 text-red-600" strokeWidth={3} />
+                    </motion.div>
+
+                    <h2 className="text-2xl font-black text-gray-900 mb-2">Payment Failed</h2>
+                    <p className="text-gray-500 mb-2 text-sm">
+                      {bookingError || 'Something went wrong with your payment.'}
+                    </p>
+                    <p className="text-xs text-gray-400 mb-6">Your slot reservation is still held. Please try again.</p>
+
+                    <div className="flex gap-3">
+                      <Button
+                        variant="primary"
+                        className="flex-1 h-12 text-sm font-bold"
+                        onClick={() => {
+                          setPaymentResult(null);
+                          setBookingError(null);
+                          setStep(2);
+                        }}
+                      >
+                        Try Again
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="h-12 px-5"
+                        onClick={() => navigate('/customer/search')}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            </motion.div>
+          </AnimatePresence>
         </div>
         )}
         

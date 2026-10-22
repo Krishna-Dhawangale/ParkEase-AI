@@ -39,7 +39,7 @@ class FacilityBase(BaseModel):
     longitude: Optional[float] = None
     capacity: int = 0
     base_price_per_hour: float = 10.0
-    currency: str = "USD"
+    currency: str = "INR"
     status: str = "LIVE"
     is_active: bool = True
 

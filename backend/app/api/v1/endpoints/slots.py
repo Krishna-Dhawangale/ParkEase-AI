@@ -11,12 +11,16 @@ HTTP Status Codes:
 """
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, delete
 from datetime import datetime
 from typing import Optional
+import logging
 
 from app.core.database import get_db
 from app.api.deps import get_current_user, ApiResponse
 from app.models.user import User
+from app.models.facility import Facility, Floor
+from app.models.slot import ParkingSlot
 from app.repositories.slot_repository import SlotRepository
 from app.repositories.booking_repository import BookingRepository
 from app.services.digital_twin_service import DigitalTwinService
@@ -24,6 +28,99 @@ from app.schemas.slot import SlotWithAvailability, DigitalTwinState
 from app.core.enums import ACTIVE_BOOKING_STATUSES
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
+
+
+async def _auto_sync_twin_slots(db: AsyncSession, facility_id: str):
+    """
+    If a facility has a Digital Twin draft but no slots in the DB,
+    auto-extract and create the floors+slots so bookings work immediately.
+    """
+    fac_stmt = select(Facility).where(Facility.id == facility_id)
+    fac_result = await db.execute(fac_stmt)
+    facility = fac_result.scalar_one_or_none()
+    if not facility or not facility.draft_digital_twin_json:
+        return
+
+    payload = facility.draft_digital_twin_json
+    project = payload.get("project", {})
+    floors = project.get("floors", [])
+    if not floors:
+        return
+
+    total_capacity = 0
+    for floor_data in floors:
+        # Upsert Floor — make floor_id unique per facility to avoid PK collisions
+        raw_floor_id = floor_data.get("id")
+        # If the floor_id is generic (e.g. 'floor-1'), prefix with facility_id to make it unique
+        floor_id = raw_floor_id
+        if raw_floor_id and not raw_floor_id.startswith("fl_"):
+            floor_id = f"fl_{facility_id[:8]}_{raw_floor_id}"
+        
+        floor_name = floor_data.get("name")
+        level = floor_data.get("level", 1)
+        objects = floor_data.get("objects", [])
+
+        # Check if floor exists (try both raw and prefixed ID)
+        stmt = select(Floor).where(Floor.id == floor_id, Floor.facility_id == facility_id)
+        result = await db.execute(stmt)
+        floor = result.scalar_one_or_none()
+        
+        if not floor:
+            # Also check with raw ID in case it was already created with proper prefix
+            stmt2 = select(Floor).where(Floor.id == raw_floor_id, Floor.facility_id == facility_id)
+            result2 = await db.execute(stmt2)
+            floor = result2.scalar_one_or_none()
+            if floor:
+                floor_id = raw_floor_id  # Use existing ID
+        
+        if not floor:
+            floor = Floor(id=floor_id, facility_id=facility_id, name=floor_name, level=level)
+            db.add(floor)
+        else:
+            floor.name = floor_name
+            floor.level = level
+
+        # Upsert Parking Slots
+        slots_data = [obj for obj in objects if obj.get("layer") == "Parking Slots" or "slot" in obj.get("type", "")]
+
+        # Delete existing slots for this floor (shouldn't be any, but just in case)
+        delete_stmt = delete(ParkingSlot).where(ParkingSlot.floor_id == floor_id)
+        await db.execute(delete_stmt)
+
+        floor_capacity = len(slots_data)
+        total_capacity += floor_capacity
+        floor.capacity = floor_capacity
+
+        for slot_data in slots_data:
+            raw_slot_id = slot_data.get("id")
+            slot_id = raw_slot_id if raw_slot_id.startswith(f"{facility_id[:8]}_") else f"{facility_id[:8]}_{raw_slot_id}"
+            slot_name = slot_data.get("text") or slot_data.get("name") or raw_slot_id[:6]
+
+            slot_type = "STANDARD"
+            if "ev" in slot_data.get("type", ""): slot_type = "EV"
+            elif "disabled" in slot_data.get("type", ""): slot_type = "ACCESSIBLE"
+            elif "vip" in slot_data.get("type", ""): slot_type = "VIP"
+            elif "bike" in slot_data.get("type", ""): slot_type = "MOTORCYCLE"
+
+            new_slot = ParkingSlot(
+                id=slot_id,
+                floor_id=floor_id,
+                facility_id=facility_id,
+                name=slot_name,
+                status="AVAILABLE",
+                type=slot_type,
+                price_per_hour=slot_data.get("price", facility.base_price_per_hour),
+                x=int(slot_data.get("x", 0)),
+                y=int(slot_data.get("y", 0)),
+                w=int(slot_data.get("width", 1)),
+                h=int(slot_data.get("height", 1)),
+            )
+            db.add(new_slot)
+
+    facility.capacity = total_capacity
+    await db.commit()
+    logger.info(f"Auto-synced {total_capacity} slots from Digital Twin for facility {facility_id}")
 
 
 @router.get(
@@ -60,6 +157,20 @@ async def get_available_slots(
     # Handle both coroutine and list returns
     if hasattr(results, '__await__'):
         results = await results
+
+    # If no slots found, try auto-syncing from the facility's Digital Twin draft
+    if len(results) == 0:
+        logger.info(f"No slots found for facility {facility_id}, attempting auto-sync from Digital Twin...")
+        await _auto_sync_twin_slots(db, facility_id)
+        # Re-query after sync
+        results = await repo.get_available_slots(
+            facility_id=facility_id,
+            floor_id=floor_id,
+            start_time=start_time,
+            end_time=end_time,
+            slot_type=slot_type,
+            vehicle_type=vehicle_type,
+        )
 
     slots_data = []
     for slot, is_bookable, floor_name in results:

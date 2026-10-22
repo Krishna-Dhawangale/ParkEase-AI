@@ -5,7 +5,7 @@ import logging
 
 from app.core.config import settings
 from app.core.database import engine, Base, AsyncSessionLocal
-from app.api.v1.endpoints import auth, facilities, ws, tenants, users, bookings, slots, vehicles, payments
+from app.api.v1.endpoints import auth, facilities, ws, tenants, users, bookings, slots, vehicles, payments, iot
 from app.repositories.booking_repository import BookingRepository
 
 logging.basicConfig(
@@ -72,6 +72,7 @@ app.include_router(bookings.router, prefix=f"{settings.API_V1_STR}/bookings", ta
 app.include_router(slots.router, prefix=f"{settings.API_V1_STR}/slots", tags=["Slots"])
 app.include_router(vehicles.router, prefix=f"{settings.API_V1_STR}/vehicles", tags=["Vehicles"])
 app.include_router(payments.router, prefix=f"{settings.API_V1_STR}/payments", tags=["Payments"])
+app.include_router(iot.router, prefix=f"{settings.API_V1_STR}/iot", tags=["IoT Prototype"])
 app.include_router(ws.router, tags=["WebSockets"])
 
 @app.get("/health", tags=["Health Check"])

@@ -18,15 +18,20 @@ function mapBooking(b: any): Booking {
     slotName: b.slot_name ?? b.slotName ?? '',
     vehicleId: b.vehicle_id ?? b.vehicleId,
     vehiclePlate: b.vehicle_plate ?? b.vehiclePlate ?? '',
+    vehicleModel: b.vehicle_model ?? b.vehicleModel ?? '',
+    vehicleColor: b.vehicle_color ?? b.vehicleColor ?? '',
     startTime: b.start_time ?? b.startTime ?? '',
     endTime: b.end_time ?? b.endTime ?? '',
     totalAmount: b.total_amount ?? b.totalAmount ?? 0,
     currency: b.currency ?? 'INR',
     status: b.status,
     qrCodeToken: b.qr_code_token ?? b.qrCodeToken,
+    gateOtp: b.gate_otp ?? b.gateOtp,
     isActive: b.is_active ?? b.isActive ?? false,
     paymentExpiresAt: b.payment_expires_at ?? b.paymentExpiresAt,
     createdAt: b.created_at ?? b.createdAt ?? '',
+    ownerName: b.owner_name ?? b.ownerName ?? '',
+    ownerPhone: b.owner_phone ?? b.ownerPhone ?? '',
   };
 }
 
@@ -175,6 +180,7 @@ export const BookingService = {
       return mapBooking(raw);
     } catch (err: any) {
       if (err.message === 'Failed to fetch' || err.name === 'TypeError' || err.message?.includes('fetch')) {
+        console.warn('Backend API offline. Cancelling local mock booking.');
         const list = getLocalBookings();
         const found = list.find(b => b.id === bookingId);
         const cancelledBooking: Booking = {

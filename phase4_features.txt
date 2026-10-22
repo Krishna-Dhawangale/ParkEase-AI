@@ -4,31 +4,31 @@ PARKEASE AI - PHASE 4 FEATURE TESTING CHECKLIST
 Instructions: Test each flow in the Customer Portal. Mark [ ] as [PASS] or [FAIL].
 
 1. FACILITY SELECTION
-[ ] Find Parking -> select facility -> Facility details open with correct info.
+[pass  ] Find Parking -> select facility -> Facility details open with correct info.
 
 2. VIEW LOCATION ON MAP
-[ ] Click "View Location on Map" -> Map centers on the selected facility.
+[pass but it show the facliity on map and we add the nearby faclity show but  if the faclinlty preenent in nagour and i enter  my location in amravati so it should give 5 0 km rediuyse amravati parkings but it show all faclility so it need to fix this  it sholud  give 50km radiuyse nearby parking facility ] Click "View Location on Map" -> Map centers on the selected facility.
 
 3. BOOK NOW NAVIGATION
-[ ] Click "Book Now" -> Booking flow opens for the selected facility.
+[ pass] Click "Book Now" -> Booking flow opens for the selected facility.
 
 4. DIGITAL TWIN DATA
-[ ] The Digital Twin shows actual facility floors and slots (not hardcoded).
+[ fail it not sync with the client digital twin if the client add the parjing falilty and it  build the digital twin and add 1 floor and 10 slots it should see in the user portal whan to try to book for the particular facliity fix this  ] The Digital Twin shows actual facility floors and slots (not hardcoded).
 
 5. FLOOR SELECTION
-[ ] Select a different floor -> Only slots for that specific floor appear.
+[ fail fix this ] Select a different floor -> Only slots for that specific floor appear.
 
 6. SLOT SELECTION
-[ ] Select an available slot (Green) -> Slot becomes visually selected.
+[ partially pass fix with digital twin] Select an available slot (Green) -> Slot becomes visually selected.
 
 7. OCCUPIED SLOT PROTECTION
-[ ] Click an occupied/unavailable slot (Red) -> It cannot be selected.
+[ fix with digital twin  ] Click an occupied/unavailable slot (Red) -> It cannot be selected.
 
 8. VEHICLE ASSOCIATION
 [ ] Select your vehicle -> The chosen vehicle is associated with the booking.
 
 9. DATE & TIME DURATION
-[ ] Select Date, Start Time, and Duration -> End Time is calculated correctly.
+[ pass ] Select Date, Start Time, and Duration -> End Time is calculated correctly.
 
 10. PAYMENT - RAZORPAY INTEGRATION
 [ ] Click "Proceed to Payment" -> Razorpay Checkout window opens.

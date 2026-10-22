@@ -5,6 +5,9 @@ from app.core.database import get_db
 from app.repositories.tenant_repository import TenantRepository
 from app.schemas.tenant import TenantResponse, TenantCreate
 from app.models.tenant import Tenant
+from app.models.user import User
+from app.api.deps import get_current_user
+from app.repositories.user_repository import UserRepository
 
 router = APIRouter()
 
@@ -12,6 +15,35 @@ router = APIRouter()
 async def get_tenants(db: AsyncSession = Depends(get_db)):
     repo = TenantRepository(db)
     return await repo.get_all_tenants()
+
+@router.get("/me/customers")
+async def get_tenant_customers(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    if not current_user.tenant_id:
+        raise HTTPException(status_code=403, detail="User is not associated with a tenant")
+        
+    repo = UserRepository(db)
+    customers_data = await repo.get_tenant_customers(current_user.tenant_id)
+    
+    # Format the response
+    result = []
+    for user, total_bookings, total_spent, last_visit in customers_data:
+        result.append({
+            "id": user.id,
+            "first_name": user.first_name,
+            "last_name": user.last_name,
+            "email": user.email,
+            "phone": user.phone,
+            "total_bookings": total_bookings,
+            "total_spent": float(total_spent) if total_spent else 0.0,
+            "last_visit": last_visit.isoformat() if last_visit else None,
+            "created_at": user.created_at.isoformat() if user.created_at else None,
+            "account_status": user.account_status
+        })
+        
+    return {"data": result, "message": "Customers retrieved successfully"}
 
 @router.get("/{tenant_id}", response_model=TenantResponse)
 async def get_tenant(tenant_id: str, db: AsyncSession = Depends(get_db)):

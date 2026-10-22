@@ -235,36 +235,51 @@ export const SuperAdminService = {
     approvals: SADashboardFacilityApproval[];
     health: SADashboardSystemHealth[];
   }> {
-    await delay(800);
-    // Fetch facilities from Firebase Realtime DB
+    await delay(500);
     let approvals: SADashboardFacilityApproval[] = [];
-    try {
-      const facilitiesSnapshot = await get(child(ref(db), 'facilities'));
-      if (facilitiesSnapshot.exists()) {
-        const firebaseFacilities = Object.values(facilitiesSnapshot.val()) as any[];
-        
-        // Also fetch tenants to map tenantId to organizationName
-        const tenantsSnapshot = await get(child(ref(db), 'tenants'));
-        const tenants = tenantsSnapshot.exists() ? tenantsSnapshot.val() : {};
+    let metrics = { ...mockDashboardData };
 
-        approvals = firebaseFacilities
-          .filter(f => f.status === 'PENDING_APPROVAL')
-          .map(f => ({
-            id: f.id,
-            name: f.name,
-            organizationName: tenants[f.tenantId]?.name || 'Unknown Organization',
-            city: f.city || 'Unknown',
-            submittedAt: f.updatedAt || f.createdAt || new Date().toISOString(),
-            readinessScore: f.pricingConfigured ? 100 : 50,
-            totalChecks: 2
-          }));
-      }
+    try {
+      const { ApiClient } = await import('../../../lib/api-client');
+      // Fetch data from backend API instead of Firebase
+      const facilities = await ApiClient.get<any[]>('/facilities');
+      const tenants = await ApiClient.get<any[]>('/tenants');
+
+      metrics.organizations.total = tenants.length;
+      metrics.organizations.active = tenants.filter(t => t.status === 'ACTIVE').length;
+      
+      metrics.facilities.total = facilities.length;
+      metrics.facilities.live = facilities.filter(f => f.status === 'ACTIVE' || f.status === 'LIVE').length;
+      metrics.facilities.pendingApproval = facilities.filter(f => f.status === 'PENDING_APPROVAL').length;
+      
+      // Compute approvals list
+      const tenantMap = tenants.reduce((acc, t) => {
+        acc[t.id] = t.name;
+        return acc;
+      }, {} as Record<string, string>);
+
+      approvals = facilities
+        .filter(f => f.status === 'PENDING_APPROVAL')
+        .map(f => ({
+          id: f.id,
+          name: f.name,
+          organizationName: tenantMap[f.tenant_id] || 'Unknown Organization',
+          city: f.city || 'Unknown',
+          submittedAt: f.updated_at || f.created_at || new Date().toISOString(),
+          readinessScore: f.capacity > 0 ? 100 : 50,
+          totalChecks: 2
+        }));
+
+      // Adding some mock values for aesthetics since backend doesn't have revenue/devices yet
+      metrics.revenue.currentPeriod = 150000;
+      metrics.subscriptions.active = metrics.organizations.active;
+
     } catch (err) {
-      console.error('[Firebase] Failed to fetch approvals:', err);
+      console.error('[API] Failed to fetch dashboard data:', err);
     }
 
     return {
-      metrics: mockDashboardData,
+      metrics,
       alerts: mockDashboardAlerts,
       organizations: mockDashboardOrganizations,
       approvals,
@@ -313,8 +328,32 @@ export const SuperAdminService = {
   // ─── Organizations ──────────────────────────────────────────────────────
 
   async getOrganizations(params: PaginationParams & { status?: string; type?: string; plan?: string }): Promise<PaginatedResponse<Organization>> {
-    await delay();
     let items = Array.from(store.organizations.values());
+    try {
+      const { ApiClient } = await import('../../../lib/api-client');
+      const tenants = await ApiClient.get<any[]>('/tenants');
+      items = tenants.map(t => ({
+        id: t.id,
+        name: t.name,
+        businessName: t.name,
+        type: t.type || 'ENTERPRISE',
+        status: t.status === 'ACTIVE' ? 'ACTIVE' : 'ONBOARDING',
+        primaryContact: {
+          name: t.contact_person || 'Admin',
+          email: t.contact_email || '',
+          phone: t.contact_phone || ''
+        },
+        address: { street: '', city: '', state: '', pinCode: '', country: '' },
+        facilityCount: 0,
+        planId: t.plan || 'BASIC',
+        subscriptionId: null,
+        createdAt: t.created_at || new Date().toISOString(),
+        updatedAt: t.updated_at || new Date().toISOString()
+      }));
+    } catch (e) {
+      console.warn('[getOrganizations] Failed to fetch from backend, using local store', e);
+    }
+    
     if (params.search) {
       const q = params.search.toLowerCase();
       items = items.filter(o => o.name.toLowerCase().includes(q) || o.businessName.toLowerCase().includes(q) || o.primaryContact.email.toLowerCase().includes(q));
@@ -444,9 +483,10 @@ export const SuperAdminService = {
       temporaryPassword = "Aa1!" + Array.from({ length: 8 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
 
       // Create user in Firebase Auth via the secondary app (doesn't log out the Super Admin)
-      const { secondaryAuth, db: rtdb } = await import('../../../lib/firebase');
+      const { secondaryAuth, secondaryApp } = await import('../../../lib/firebase');
       const { createUserWithEmailAndPassword, updateProfile, signOut } = await import('firebase/auth');
-      const { ref, set } = await import('firebase/database');
+      const { getDatabase, ref, set } = await import('firebase/database');
+      const secondaryDb = getDatabase(secondaryApp);
 
       const userCredential = await createUserWithEmailAndPassword(secondaryAuth, adminEmail, temporaryPassword);
       const firebaseUser = userCredential.user;
@@ -457,46 +497,50 @@ export const SuperAdminService = {
         photoURL: 'FORCE_RESET'
       });
 
+      // Save client admin profile and tenant to Firebase RTDB (non-blocking)
+      try {
+        const userProfile = {
+          id: firebaseUser.uid,
+          email: adminEmail,
+          role: 'CLIENT_ADMIN',
+          firstName: admin.firstName,
+          lastName: admin.lastName,
+          tenantId: orgId,
+          isEmailVerified: false,
+          accountStatus: 'ACTIVE',
+          requiresPasswordChange: true,
+          profileSetupComplete: false,
+          onboardingStatus: 'ACCOUNT_CREATED',
+          createdAt: new Date().toISOString()
+        };
+        await set(ref(secondaryDb, `users/${firebaseUser.uid}`), userProfile);
+
+        // Also save the tenant/organization to Firebase RTDB for cross-service access
+        await set(ref(secondaryDb, `tenants/${orgId}`), {
+          id: orgId,
+          name: org.name,
+          slug: org.name.toLowerCase().replace(/\s+/g, '-'),
+          status: org.status,
+          plan: payload.subscription.planId,
+          type: org.type,
+          contactPerson: payload.contact.name,
+          contactEmail: payload.contact.email,
+          contactPhone: payload.contact.phone,
+          isOnboarded: false,
+          createdAt: org.createdAt,
+          updatedAt: org.updatedAt
+        });
+      } catch (rtdbError: any) {
+        console.warn('[CreateOrg] Firebase RTDB sync failed (permissions denied):', rtdbError.message);
+      }
+
       // Sign out the secondary app so it's clean for next use
       await signOut(secondaryAuth);
-
-      // Save client admin profile to Firebase RTDB
-      const userProfile = {
-        id: firebaseUser.uid,
-        email: adminEmail,
-        role: 'CLIENT_ADMIN',
-        firstName: admin.firstName,
-        lastName: admin.lastName,
-        tenantId: orgId,
-        isEmailVerified: false,
-        accountStatus: 'ACTIVE',
-        requiresPasswordChange: true,
-        profileSetupComplete: false,
-        onboardingStatus: 'ACCOUNT_CREATED',
-        createdAt: new Date().toISOString()
-      };
-      await set(ref(rtdb, `users/${firebaseUser.uid}`), userProfile);
 
       // Update the local admin ID to match Firebase UID
       admin.id = firebaseUser.uid;
       store.clientAdmins.set(admin.id, admin);
       persist(keys.admins, store.clientAdmins);
-
-      // Also save the tenant/organization to Firebase RTDB for cross-service access
-      await set(ref(rtdb, `tenants/${orgId}`), {
-        id: orgId,
-        name: org.name,
-        slug: org.name.toLowerCase().replace(/\s+/g, '-'),
-        status: org.status,
-        plan: payload.subscription.planId,
-        type: org.type,
-        contactPerson: payload.contact.name,
-        contactEmail: payload.contact.email,
-        contactPhone: payload.contact.phone,
-        isOnboarded: false,
-        createdAt: org.createdAt,
-        updatedAt: org.updatedAt
-      });
 
       // Optionally sync to backend (Postgres) — non-blocking
       try {
@@ -611,8 +655,34 @@ export const SuperAdminService = {
   // ─── Client Admins ──────────────────────────────────────────────────────
 
   async getClientAdmins(params: PaginationParams & { status?: string; organizationId?: string }): Promise<PaginatedResponse<ClientAdmin>> {
-    await delay();
     let items = Array.from(store.clientAdmins.values());
+    
+    try {
+      const { ApiClient } = await import('../../../lib/api-client');
+      const users = await ApiClient.get<any[]>('/users');
+      // Also fetch tenants to map names
+      const tenants = await ApiClient.get<any[]>('/tenants');
+      const tenantMap = tenants.reduce((acc, t) => ({...acc, [t.id]: t.name}), {} as Record<string, string>);
+      
+      const adminUsers = users.filter(u => u.role === 'CLIENT_ADMIN' || u.role === 'CLIENT_OWNER');
+      items = adminUsers.map(u => ({
+        id: u.id,
+        firstName: u.first_name || '',
+        lastName: u.last_name || '',
+        email: u.email,
+        phone: u.phone || '',
+        organizationId: u.tenant_id || '',
+        organizationName: tenantMap[u.tenant_id] || 'Unknown',
+        role: u.role,
+        status: u.account_status || 'ACTIVE',
+        mustChangePassword: u.requires_password_change || false,
+        lastLoginAt: null,
+        createdAt: u.created_at || new Date().toISOString()
+      }));
+    } catch (e) {
+      console.warn('[getClientAdmins] Failed to fetch from backend, using local store', e);
+    }
+    
     if (params.search) {
       const q = params.search.toLowerCase();
       items = items.filter(a => `${a.firstName} ${a.lastName}`.toLowerCase().includes(q) || a.email.toLowerCase().includes(q) || a.organizationName.toLowerCase().includes(q));
@@ -843,6 +913,8 @@ export const SuperAdminService = {
 
   async getFacility(id: string): Promise<SAFacility | null> {
     await delay(150);
+    
+    // Check Super Admin local store
     try {
       const raw = localStorage.getItem(keys.facilities);
       if (raw) {
@@ -851,7 +923,80 @@ export const SuperAdminService = {
       }
     } catch {}
     
-    return store.facilities.get(id) || null;
+    const saFac = store.facilities.get(id);
+    if (saFac) return saFac;
+
+    // Check Client local mock
+    try {
+      const rawClient = localStorage.getItem('parkease_mock_client_facilities');
+      if (rawClient) {
+        const clientFacs: any[] = JSON.parse(rawClient);
+        const f = clientFacs.find(f => f.id === id);
+        if (f) {
+          return {
+            id: f.id,
+            name: f.name,
+            organizationId: f.tenantId,
+            organizationName: 'Client Organization',
+            city: f.city || 'Unknown',
+            state: f.state || 'Unknown',
+            type: f.type || 'COMMERCIAL',
+            approvalStatus: f.status === 'PENDING_APPROVAL' ? 'UNDER_REVIEW' : f.status,
+            capacity: f.totalCapacity || 0,
+            currentOccupancy: 0,
+            floors: f.floors || 1,
+            slots: f.totalCapacity || 0,
+            digitalTwinStatus: 'NOT_CONFIGURED',
+            deviceHealth: 'NO_DEVICES',
+            bookingsToday: 0,
+            submittedAt: f.status === 'PENDING_APPROVAL' ? f.updatedAt : null,
+            approvedAt: null,
+            createdAt: f.createdAt || new Date().toISOString(),
+            updatedAt: f.updatedAt || new Date().toISOString(),
+            pricingConfigured: f.pricingConfigured || false,
+            entryExitConfigured: false
+          };
+        }
+      }
+    } catch {}
+
+    // Check PostgreSQL Backend
+    try {
+      const { ApiClient } = await import('../../../lib/api-client');
+      const f: any = await ApiClient.get(`/facilities/${id}`);
+      
+      let orgName = 'Unknown Organization';
+      try {
+        const tenant: any = await ApiClient.get(`/tenants/${f.tenant_id}`);
+        orgName = tenant.name;
+      } catch (e) {}
+
+      return {
+        id: f.id,
+        name: f.name,
+        organizationId: f.tenant_id,
+        organizationName: orgName,
+        city: f.city || 'Unknown',
+        state: f.state || 'Unknown',
+        type: f.type || 'COMMERCIAL',
+        approvalStatus: f.status === 'PENDING_APPROVAL' ? 'UNDER_REVIEW' : f.status,
+        capacity: f.capacity || 0,
+        currentOccupancy: 0,
+        floors: f.floors || 1,
+        slots: f.capacity || 0,
+        digitalTwinStatus: 'NOT_CONFIGURED',
+        deviceHealth: 'NO_DEVICES',
+        bookingsToday: 0,
+        submittedAt: f.status === 'PENDING_APPROVAL' ? f.updated_at : null,
+        approvedAt: null,
+        createdAt: f.created_at || new Date().toISOString(),
+        updatedAt: f.updated_at || new Date().toISOString(),
+        pricingConfigured: false,
+        entryExitConfigured: false
+      };
+    } catch {}
+    
+    return null;
   },
 
   subscribeToFacilityApprovals(params: PaginationParams & { status?: string }, callback: (res: PaginatedResponse<SAFacility>) => void): () => void {

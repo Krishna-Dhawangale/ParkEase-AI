@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import {
   Search,
@@ -50,6 +50,14 @@ interface Booking {
 
 const mockBookings: Booking[] = [];
 
+const mapBackendStatus = (status: string, is_active: boolean): BookingStatus => {
+  if (status === 'ACTIVE' || status === 'CONFIRMED' || is_active) return 'Active';
+  if (status === 'COMPLETED') return 'Completed';
+  if (status === 'CANCELLED') return 'Cancelled';
+  if (status === 'PENDING_PAYMENT') return 'Pending';
+  return 'Completed'; // fallback
+};
+
 const statusConfig: Record<BookingStatus, { color: string; bg: string }> = {
   Active: { color: 'text-emerald-700 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-500/10' },
   Completed: { color: 'text-slate-600 dark:text-slate-400', bg: 'bg-slate-100 dark:bg-slate-800' },
@@ -63,29 +71,57 @@ const statusConfig: Record<BookingStatus, { color: string; bg: string }> = {
 
 const BookingList = () => {
   const [bookings, setBookings] = useState<Booking[]>(mockBookings);
+  const [isLoading, setIsLoading] = useState(true);
   const { lastMessage } = useWebSocketStore();
+
+  const fetchBookings = useCallback(async () => {
+    try {
+      const { ApiClient } = await import('../../../lib/api-client');
+      const res = await ApiClient.get<any>('/bookings/tenant');
+      const data = Array.isArray(res) ? res : res.data;
+      if (data) {
+        const mapped = data.map((b: any) => {
+          const checkInDate = new Date(b.start_time);
+          const checkOutDate = new Date(b.end_time);
+          const durMs = Math.max(0, checkOutDate.getTime() - checkInDate.getTime());
+          const mins = Math.floor(durMs / 60000);
+          const durationStr = mins > 60 ? `${Math.floor(mins/60)}h ${mins%60}m` : `${mins}m`;
+
+          return {
+            id: b.id,
+            customer: b.user?.first_name ? `${b.user.first_name} ${b.user.last_name}`.trim() : 'App User',
+            email: b.user?.email || 'N/A',
+            vehicle: b.vehicle_plate || 'N/A',
+            vehicleType: 'Car',
+            slot: b.slot_name || 'TBD',
+            zone: b.floor_name || b.facility_name || 'General',
+            checkIn: checkInDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            checkOut: checkOutDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            duration: durationStr,
+            amount: `₹${b.total_amount || 0}`,
+            paymentMethod: 'App',
+            status: mapBackendStatus(b.status, b.is_active),
+            source: 'App',
+          } as Booking;
+        });
+        setBookings(mapped);
+      }
+    } catch (e) {
+      console.error('Failed to fetch bookings:', e);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchBookings();
+  }, [fetchBookings]);
 
   useEffect(() => {
     if (lastMessage && lastMessage.type === 'BOOKING_UPDATE') {
-      const newBooking: Booking = {
-        id: lastMessage.payload.id,
-        customer: 'Live Walk-in',
-        email: 'guest@example.com',
-        vehicle: 'NEW ' + Math.floor(Math.random() * 9999),
-        vehicleType: 'Sedan',
-        slot: 'TBD',
-        zone: 'General',
-        checkIn: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        checkOut: '--',
-        duration: '0m',
-        amount: '₹0',
-        paymentMethod: 'N/A',
-        status: lastMessage.payload.status as BookingStatus,
-        source: 'App',
-      };
-      setBookings(prev => [newBooking, ...prev]);
+      fetchBookings();
     }
-  }, [lastMessage]);
+  }, [lastMessage, fetchBookings]);
 
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState<'All' | BookingStatus>('All');

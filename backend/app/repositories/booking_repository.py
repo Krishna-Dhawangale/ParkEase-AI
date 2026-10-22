@@ -80,6 +80,7 @@ class BookingRepository:
                 selectinload(Booking.slot),
                 selectinload(Booking.facility),
                 selectinload(Booking.vehicle),
+                selectinload(Booking.user),
             )
         )
         result = await self.db.execute(stmt)
@@ -97,6 +98,30 @@ class BookingRepository:
                 selectinload(Booking.slot),
                 selectinload(Booking.facility),
                 selectinload(Booking.vehicle),
+                selectinload(Booking.user),
+            )
+            .order_by(Booking.start_time.desc())
+        )
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())
+
+    async def get_tenant_bookings(self, tenant_id: str) -> List[Booking]:
+        """
+        Fetch all bookings for facilities owned by a specific tenant.
+        Ordered by start_time DESC.
+        """
+        stmt = (
+            select(Booking)
+            .join(Facility, Booking.facility_id == Facility.id)
+            .where(
+                Facility.tenant_id == tenant_id,
+                Booking.deleted_at.is_(None)
+            )
+            .options(
+                selectinload(Booking.slot),
+                selectinload(Booking.facility),
+                selectinload(Booking.vehicle),
+                selectinload(Booking.user),
             )
             .order_by(Booking.start_time.desc())
         )

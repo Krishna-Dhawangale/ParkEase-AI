@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Card } from '../../../components/ui/Card';
 import { 
   Calendar, Clock, Car, ChevronRight, Download, MapPin, 
   Receipt, ShieldCheck, QrCode, Phone, AlertCircle, HelpCircle, Navigation,
   Box, X, Star, Zap, Check, Loader2, Timer, Wifi, WifiOff, Battery, Activity,
-  ZoomIn, ZoomOut, RotateCcw, Maximize2, Eye, Compass, Radio, Layers
+  ZoomIn, ZoomOut, RotateCcw, Maximize2, Eye, Compass, Radio, Layers, User, Hash
 } from 'lucide-react';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
@@ -459,6 +459,8 @@ function DigitalTwinModal({
 // --- Main MyBookings Page ---
 export function MyBookings() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const navState = (location.state as any) || {};
   const [activeTab, setActiveTab] = useState<'Active' | 'Past' | 'Cancelled'>('Active');
   const [isDigitalTwinOpen, setIsDigitalTwinOpen] = useState(false);
   const [twinBooking, setTwinBooking] = useState<Booking | null>(null);
@@ -466,7 +468,7 @@ export function MyBookings() {
   const [bookingsData, setBookingsData] = useState<MyBookingsData>({ active: [], past: [], cancelled: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
+  const [selectedBookingId, setSelectedBookingId] = useState<string | null>(navState.selectBookingId || null);
 
   // Fetch bookings from API
   const fetchBookings = useCallback(async () => {
@@ -733,82 +735,173 @@ Thank you for parking with ParkEase AI!
             )}
           </div>
 
-          {/* Right Column: Selected Booking Details */}
+          {/* Right Column: Enhanced Ticket View */}
           <div className="sticky top-24">
             {selectedBooking ? (
-              <div className="bg-white rounded-3xl p-6 md:p-7 border border-gray-100 shadow-sm space-y-6">
+              <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
                 
-                {/* Header */}
-                <div className="flex items-start justify-between pb-4 border-b border-gray-100">
-                  <div>
-                    <span className="text-[10px] font-bold font-mono text-gray-400 uppercase tracking-wider">Booking Details</span>
-                    <h3 className="font-bold text-gray-900 text-lg leading-tight mt-0.5">{selectedBooking.facilityName}</h3>
+                {/* Ticket Header with status ribbon */}
+                <div className={`px-6 py-4 ${
+                  selectedBooking.status === 'CONFIRMED' || selectedBooking.status === 'ACTIVE' 
+                    ? 'bg-gradient-to-r from-emerald-500 to-teal-500' 
+                    : selectedBooking.status === 'COMPLETED' 
+                    ? 'bg-gradient-to-r from-gray-700 to-gray-800'
+                    : selectedBooking.status === 'CANCELLED'
+                    ? 'bg-gradient-to-r from-red-500 to-red-600'
+                    : 'bg-gradient-to-r from-amber-500 to-orange-500'
+                } text-white`}>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider opacity-80">ParkEase AI • Digital Ticket</p>
+                      <h3 className="font-black text-lg leading-tight mt-0.5">{selectedBooking.facilityName}</h3>
+                    </div>
+                    <Badge className="text-xs border-none font-bold px-3 py-1 bg-white/20 text-white backdrop-blur-sm">
+                      {selectedBooking.status}
+                    </Badge>
                   </div>
-                  <Badge className={`text-xs border-none font-semibold px-2.5 py-1 ${
-                    selectedBooking.status === 'COMPLETED' ? 'bg-emerald-50 text-emerald-700' :
-                    selectedBooking.status === 'CANCELLED' ? 'bg-red-50 text-red-700' :
-                    selectedBooking.status === 'ACTIVE' || selectedBooking.status === 'CONFIRMED' ? 'bg-emerald-50 text-emerald-700' :
-                    'bg-amber-50 text-amber-700'
-                  }`}>
-                    {selectedBooking.status}
-                  </Badge>
                 </div>
 
-                {/* QR Gate Pass — only for CONFIRMED / ACTIVE */}
-                {selectedBooking.qrCodeToken && selectedBooking.isActive && (
-                  <div className="bg-gray-50/80 rounded-2xl p-5 border border-gray-200/60 text-center space-y-3">
-                    <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-gray-700 uppercase tracking-wider">
-                      <QrCode className="w-4 h-4 text-black" />
-                      <span>Gate Scanner Pass</span>
-                    </div>
-                    
-                    <div className="bg-white p-3 rounded-xl inline-block shadow-sm border border-gray-200/80 mx-auto">
-                      <QRCodeSVG 
-                        value={selectedBooking.qrCodeToken} 
-                        size={140}
-                        level="H"
-                        includeMargin={false}
-                      />
-                    </div>
+                <div className="p-6 space-y-5">
 
-                    <div>
-                      <p className="text-[11px] font-mono font-bold text-gray-900 tracking-wider">
-                        {selectedBooking.id}
-                      </p>
-                      <p className="text-[10px] text-gray-500 mt-0.5">
-                        Scan at entrance/exit barrier camera
-                      </p>
+
+                  {/* QR Code + OTP Section */}
+                  {(selectedBooking.qrCodeToken || selectedBooking.gateOtp) && (() => {
+                    const isExpired = new Date(selectedBooking.endTime) < new Date();
+                    return (
+                    <div className={`relative rounded-2xl p-5 border space-y-4 ${isExpired ? 'bg-gray-100 border-gray-200' : 'bg-gray-50/80 border-gray-200/60'}`}>
+                      {isExpired && (
+                        <div className="absolute inset-0 bg-white/70 backdrop-blur-[2px] rounded-2xl z-10 flex items-center justify-center">
+                          <div className="text-center">
+                            <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-2">
+                              <X className="w-6 h-6 text-red-500" />
+                            </div>
+                            <p className="text-sm font-bold text-red-600">Pass Expired</p>
+                            <p className="text-[10px] text-gray-500 mt-0.5">Booking time has ended</p>
+                          </div>
+                        </div>
+                      )}
+                      <div className="flex items-center gap-4">
+                        {/* QR Code — encodes readable text (like college ID card) */}
+                        <div className="bg-white p-2.5 rounded-xl border border-gray-200 shadow-sm shrink-0">
+                          <QRCodeSVG 
+                            value={[
+                              `PARKEASE GATE PASS`,
+                              `Owner: ${selectedBooking.ownerName || 'N/A'}`,
+                              `Vehicle: ${selectedBooking.vehiclePlate}`,
+                              selectedBooking.vehicleModel ? `Model: ${selectedBooking.vehicleModel}${selectedBooking.vehicleColor ? ' | ' + selectedBooking.vehicleColor : ''}` : '',
+                              `Slot: ${selectedBooking.slotName || 'N/A'}`,
+                              selectedBooking.gateOtp ? `OTP: ${selectedBooking.gateOtp}` : '',
+                              `ID: ${selectedBooking.id}`,
+                            ].filter(Boolean).join('\n')} 
+                            size={130}
+                            level="M"
+                            includeMargin={false}
+                          />
+                        </div>
+                        <div className="flex-1 min-w-0 space-y-2">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-gray-700 uppercase tracking-wider">
+                            <QrCode className="w-3.5 h-3.5 text-black" />
+                            <span>Gate Scanner Pass</span>
+                          </div>
+                          <p className="text-[10px] font-mono font-bold text-gray-400 break-all">{selectedBooking.id}</p>
+                          <p className="text-[10px] text-gray-500">Scan at entrance/exit barrier</p>
+                        </div>
+                      </div>
+
+                      {/* Gate OTP */}
+                      {selectedBooking.gateOtp && (
+                        <div className="pt-3 border-t border-gray-200">
+                          <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                            <Hash className="w-3 h-3" /> Gate Verification OTP
+                          </p>
+                          <div className="flex items-center gap-2">
+                            {selectedBooking.gateOtp.split('').map((digit: string, i: number) => (
+                              <div key={i} className="w-11 h-14 bg-black text-white rounded-xl flex items-center justify-center text-2xl font-black shadow-sm">
+                                {digit}
+                              </div>
+                            ))}
+                            <div className="ml-3 text-[10px] text-gray-400 leading-tight">
+                              Share this OTP<br/>with gate security
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    );
+                  })()}
+
+                  {/* Owner Details */}
+                  {(selectedBooking.ownerName || selectedBooking.ownerPhone) && (
+                    <div className="space-y-2">
+                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Owner Details</p>
+                      <div className="bg-gray-50 rounded-xl p-3.5 space-y-2 border border-gray-100">
+                        {selectedBooking.ownerName && (
+                          <div className="flex items-center gap-2.5 text-sm">
+                            <User className="w-4 h-4 text-gray-400 shrink-0" />
+                            <span className="font-semibold text-gray-900">{selectedBooking.ownerName}</span>
+                          </div>
+                        )}
+                        {selectedBooking.ownerPhone && (
+                          <div className="flex items-center gap-2.5 text-sm">
+                            <Phone className="w-4 h-4 text-gray-400 shrink-0" />
+                            <span className="font-medium text-gray-700">{selectedBooking.ownerPhone}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Vehicle Details */}
+                  <div className="space-y-2">
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Vehicle Information</p>
+                    <div className="bg-gray-50 rounded-xl p-3.5 border border-gray-100">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 bg-black text-white rounded-xl flex items-center justify-center shrink-0">
+                          <Car className="w-5 h-5" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-bold text-gray-900 text-sm font-mono tracking-wider">{selectedBooking.vehiclePlate}</p>
+                          <div className="flex items-center gap-2 text-xs text-gray-500 mt-0.5">
+                            {selectedBooking.vehicleModel && <span>{selectedBooking.vehicleModel}</span>}
+                            {selectedBooking.vehicleModel && selectedBooking.vehicleColor && <span>•</span>}
+                            {selectedBooking.vehicleColor && (
+                              <span className="flex items-center gap-1">
+                                <span className="w-2.5 h-2.5 rounded-full border border-gray-300" style={{ backgroundColor: selectedBooking.vehicleColor.toLowerCase() }}></span>
+                                {selectedBooking.vehicleColor}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </div>
-                )}
 
                 {/* Booking Specifications */}
-                <div className="space-y-3 text-xs md:text-sm">
-                  <div className="flex items-center justify-between py-1.5 border-b border-gray-100">
-                    <span className="text-gray-500">Date</span>
-                    <span className="font-semibold text-gray-900">{formatDate(selectedBooking.startTime)}</span>
+                  <div className="space-y-2">
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Booking Details</p>
+                    <div className="space-y-0 text-xs md:text-sm divide-y divide-gray-100">
+                      <div className="flex items-center justify-between py-2.5">
+                        <span className="text-gray-500 flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5" /> Date</span>
+                        <span className="font-semibold text-gray-900">{formatDate(selectedBooking.startTime)}</span>
+                      </div>
+                      <div className="flex items-center justify-between py-2.5">
+                        <span className="text-gray-500 flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" /> Time</span>
+                        <span className="font-semibold text-gray-900">
+                          {formatTime(selectedBooking.startTime)} – {formatTime(selectedBooking.endTime)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between py-2.5">
+                        <span className="text-gray-500 flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5" /> Slot</span>
+                        <span className="font-semibold text-gray-900">
+                          {selectedBooking.floorName && `${selectedBooking.floorName} • `}{selectedBooking.slotName || 'N/A'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between py-3 bg-emerald-50/50 px-3 rounded-xl mt-1">
+                        <span className="font-bold text-gray-900">Total Paid</span>
+                        <span className="font-black text-gray-900 text-lg">₹{selectedBooking.totalAmount.toFixed(2)}</span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between py-1.5 border-b border-gray-100">
-                    <span className="text-gray-500">Time Window</span>
-                    <span className="font-semibold text-gray-900">
-                      {formatTime(selectedBooking.startTime)} – {formatTime(selectedBooking.endTime)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between py-1.5 border-b border-gray-100">
-                    <span className="text-gray-500">Assigned Slot</span>
-                    <span className="font-semibold text-gray-900">
-                      {selectedBooking.floorName && `${selectedBooking.floorName} • `}{selectedBooking.slotName || 'N/A'}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between py-1.5 border-b border-gray-100">
-                    <span className="text-gray-500">Vehicle</span>
-                    <span className="font-semibold text-gray-900">{selectedBooking.vehiclePlate}</span>
-                  </div>
-                  <div className="flex items-center justify-between py-2 bg-gray-50 px-3 rounded-xl">
-                    <span className="font-bold text-gray-900">Total Paid</span>
-                    <span className="font-bold text-gray-900 text-base">₹{selectedBooking.totalAmount.toFixed(2)}</span>
-                  </div>
-                </div>
 
                 {/* Action Buttons */}
                 <div className="space-y-2.5 pt-2">
@@ -867,6 +960,7 @@ Thank you for parking with ParkEase AI!
                   </div>
                 </div>
 
+                </div>
               </div>
             ) : (
               <Card className="p-8 text-center space-y-4">

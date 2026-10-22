@@ -6,9 +6,10 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 from uuid import uuid4
 import logging
+import random
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, DBAPIError
 from fastapi import HTTPException, status
 
 from app.models.booking import Booking
@@ -82,13 +83,15 @@ class BookingService:
         # 2. Lock the slot row
         try:
             slot = await self.slot_repo.get_slot_for_update(request.slot_id)
-        except OperationalError:
-            # Another transaction holds the lock
-            logger.warning(f"OverlapRejected: slot={request.slot_id} user={user_id} reason=lock_contention")
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="This slot was just taken by another user. Please select a different slot.",
-            )
+        except DBAPIError as e:
+            # asyncpg wraps LockNotAvailableError inside DBAPIError
+            if "LockNotAvailableError" in str(e) or "could not obtain lock" in str(e).lower():
+                logger.warning(f"OverlapRejected: slot={request.slot_id} user={user_id} reason=lock_contention")
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="This slot was just taken by another user. Please select a different slot.",
+                )
+            raise e
 
         if not slot:
             raise HTTPException(
@@ -184,18 +187,37 @@ class BookingService:
                 detail="Payment window expired. Please create a new booking.",
             )
 
-        # Confirm + generate QR token
+        # Generate 4-digit gate OTP for verification
+        gate_otp = str(random.randint(1000, 9999))
+
+        # Confirm + generate QR token + OTP
         booking.status = BookingStatus.CONFIRMED.value
-        booking.qr_code_token = f"QR_{uuid4().hex}"
+        booking.gate_otp = gate_otp
         booking.payment_expires_at = None
         booking.updated_by = user_id
         booking.updated_at = now
-        await self.db.commit()
-        await self.db.refresh(booking)
-        logger.info(f"PaymentConfirmed: id={booking_id} qr={booking.qr_code_token}")
 
+        # Build QR data with verification info
         slot_name = booking.slot.name if booking.slot else ""
         facility_name = booking.facility.name if booking.facility else ""
+        owner_name = ""
+        vehicle_model = ""
+        vehicle_color = ""
+        vehicle_plate = booking.vehicle_plate_snapshot or ""
+        if hasattr(booking, 'user') and booking.user:
+            owner_name = f"{booking.user.first_name or ''} {booking.user.last_name or ''}".strip()
+        if hasattr(booking, 'vehicle') and booking.vehicle:
+            vehicle_model = booking.vehicle.model or ""
+            vehicle_color = booking.vehicle.color or ""
+
+        # Store QR code token as just the booking ID for clean, scannable QR codes
+        # The full verification data is accessible via GET /api/v1/bookings/verify-qr/{booking_id}
+        booking.qr_code_token = booking.id
+
+        await self.db.commit()
+        await self.db.refresh(booking)
+        logger.info(f"PaymentConfirmed: id={booking_id} otp={gate_otp}")
+
         return self._build_response(booking, slot_name=slot_name, facility_name=facility_name)
 
     async def get_my_bookings(self, user_id: str) -> MyBookingsResponse:
@@ -219,12 +241,27 @@ class BookingService:
 
             if b.status == BookingStatus.CANCELLED.value:
                 cancelled.append(resp)
-            elif resp.is_active:
+            elif b.status in (BookingStatus.CONFIRMED.value, BookingStatus.ACTIVE.value, BookingStatus.PENDING_PAYMENT.value):
+                # CONFIRMED and ACTIVE bookings always show in Active tab
+                # They only move to Past when status transitions to COMPLETED
                 active.append(resp)
             else:
                 past.append(resp)
 
         return MyBookingsResponse(active=active, past=past, cancelled=cancelled)
+
+    async def get_tenant_bookings(self, tenant_id: str) -> list[BookingResponse]:
+        """Fetch all bookings for a tenant's facilities."""
+        bookings = await self.booking_repo.get_tenant_bookings(tenant_id)
+        
+        result = []
+        for b in bookings:
+            slot_name = b.slot.name if b.slot else ""
+            floor_name = ""
+            facility_name = b.facility.name if b.facility else ""
+            resp = self._build_response(b, slot_name=slot_name, facility_name=facility_name, floor_name=floor_name)
+            result.append(resp)
+        return result
 
     async def cancel_booking(
         self, booking_id: str, user_id: str, reason: str
@@ -276,6 +313,28 @@ class BookingService:
             )
         )
 
+        # Extract vehicle details
+        vehicle_model = None
+        vehicle_color = None
+        from sqlalchemy import inspect
+        unloaded = inspect(booking).unloaded
+        if 'vehicle' not in unloaded and hasattr(booking, 'vehicle') and booking.vehicle:
+            vehicle_model = booking.vehicle.model
+            vehicle_color = booking.vehicle.color
+
+        # Extract owner details
+        owner_name = None
+        owner_phone = None
+        user_dict = None
+        if 'user' not in unloaded and hasattr(booking, 'user') and booking.user:
+            owner_name = f"{booking.user.first_name or ''} {booking.user.last_name or ''}".strip() or None
+            owner_phone = getattr(booking.user, 'phone', None)
+            user_dict = {
+                "first_name": booking.user.first_name,
+                "last_name": booking.user.last_name,
+                "email": booking.user.email,
+            }
+
         return BookingResponse(
             id=booking.id,
             facility_id=booking.facility_id,
@@ -286,13 +345,19 @@ class BookingService:
             slot_name=slot_name,
             vehicle_id=booking.vehicle_id,
             vehicle_plate=booking.vehicle_plate_snapshot,
+            vehicle_model=vehicle_model,
+            vehicle_color=vehicle_color,
             start_time=booking.start_time,
             end_time=booking.end_time,
             total_amount=booking.total_amount or 0.0,
             currency=booking.currency or "INR",
             status=booking.status,
             qr_code_token=booking.qr_code_token,
+            gate_otp=booking.gate_otp,
             is_active=is_active,
             payment_expires_at=booking.payment_expires_at,
             created_at=booking.created_at,
+            owner_name=owner_name,
+            owner_phone=owner_phone,
+            user=user_dict,
         )

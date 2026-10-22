@@ -3,7 +3,7 @@ ParkEase AI — Booking Pydantic Schemas
 Request/response models for the Booking API.
 """
 from pydantic import BaseModel, field_validator
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 from datetime import datetime
 
 
@@ -41,15 +41,21 @@ class BookingResponse(BaseModel):
     slot_name: Optional[str] = None
     vehicle_id: Optional[str] = None
     vehicle_plate: str
+    vehicle_model: Optional[str] = None
+    vehicle_color: Optional[str] = None
     start_time: datetime           # UTC — frontend computes countdown
     end_time: datetime             # UTC — frontend computes countdown
     total_amount: float
     currency: str
     status: str
     qr_code_token: Optional[str] = None
+    gate_otp: Optional[str] = None
     is_active: bool                # Computed: status in active set AND now < end_time
     payment_expires_at: Optional[datetime] = None
     created_at: datetime
+    owner_name: Optional[str] = None
+    owner_phone: Optional[str] = None
+    user: Optional[Dict[str, Any]] = None
 
     class Config:
         from_attributes = True

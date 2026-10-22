@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ParkEase AI - System Architecture</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #fff;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 30px;
+  }
+  .canvas {
+    width: 900px;
+    position: relative;
+  }
+  .title {
+    text-align: center;
+    font-size: 16px;
+    font-weight: 700;
+    color: #222;
+    margin-bottom: 20px;
+    letter-spacing: 0.5px;
+  }
+
+  /* Layer labels */
+  .layer-label {
+    position: absolute;
+    left: -10px;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    transform: rotate(180deg);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 8px 4px;
+    border-radius: 4px;
+    color: #fff;
+  }
+
+  /* Rows */
+  .row {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    margin-bottom: 8px;
+    position: relative;
+  }
+
+  /* Boxes */
+  .box {
+    border: 2px solid;
+    border-radius: 8px;
+    padding: 12px 16px;
+    text-align: center;
+    min-width: 130px;
+    position: relative;
+  }
+  .box .label {
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 3px;
+  }
+  .box .sub {
+    font-size: 10px;
+    color: #555;
+    line-height: 1.4;
+  }
+
+  /* Color themes */
+  .blue    { border-color: #1976D2; background: #E3F2FD; }
+  .blue .label { color: #0D47A1; }
+
+  .green   { border-color: #2E7D32; background: #E8F5E9; }
+  .green .label { color: #1B5E20; }
+
+  .orange  { border-color: #E65100; background: #FFF3E0; }
+  .orange .label { color: #BF360C; }
+
+  .purple  { border-color: #7B1FA2; background: #F3E5F5; border-style: dashed; }
+  .purple .label { color: #4A148C; }
+
+  .amber   { border-color: #F9A825; background: #FFFDE7; }
+  .amber .label { color: #F57F17; }
+
+  .red     { border-color: #C62828; background: #FFEBEE; }
+  .red .label { color: #B71C1C; }
+
+  .teal    { border-color: #00796B; background: #E0F2F1; }
+  .teal .label { color: #004D40; }
+
+  /* Cylinder shape for DB */
+  .cylinder {
+    border-radius: 10px;
+    border-top: 4px solid #F9A825;
+    position: relative;
+  }
+
+  /* Arrows container */
+  .arrows {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0;
+    margin: 4px 0;
+    position: relative;
+    height: 32px;
+  }
+
+  .arrow-line {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-size: 9px;
+    color: #666;
+    font-weight: 600;
+  }
+  .arrow-line .shaft {
+    width: 2px;
+    height: 14px;
+    background: #666;
+  }
+  .arrow-line .head {
+    width: 0;
+    height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 6px solid #666;
+  }
+  .arrow-line .head-up {
+    width: 0;
+    height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-bottom: 6px solid #666;
+  }
+  .arrow-label {
+    font-size: 9px;
+    color: #444;
+    font-weight: 600;
+    background: #fff;
+    padding: 0 6px;
+    white-space: nowrap;
+  }
+
+  /* Section grouping */
+  .section {
+    border: 1.5px solid #ccc;
+    border-radius: 10px;
+    padding: 14px 14px 10px;
+    margin-bottom: 0;
+    position: relative;
+    background: #fafafa;
+  }
+  .section-title {
+    position: absolute;
+    top: -10px;
+    left: 16px;
+    background: #fff;
+    padding: 0 8px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #333;
+    border-radius: 4px;
+  }
+
+  /* Side connections */
+  .side-conn {
+    position: absolute;
+    font-size: 9px;
+    color: #7B1FA2;
+    font-weight: 600;
+  }
+
+  /* Horizontal group within a section */
+  .hgroup {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .divider {
+    height: 1px;
+    background: #ddd;
+    margin: 8px 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="canvas">
+  <div class="title">Fig. 1. ParkEase AI — System Architecture and Integration Flow</div>
+
+  <!-- LAYER 1: Frontend -->
+  <div class="section" style="border-color:#1976D2;">
+    <div class="section-title" style="color:#0D47A1;">Presentation Layer — React 19 / TypeScript / Vite</div>
+    <div class="hgroup">
+      <div class="box blue">
+        <div class="label">Customer Portal</div>
+        <div class="sub">Search, Book, Pay<br>Digital Ticket, Profile</div>
+      </div>
+      <div class="box blue">
+        <div class="label">Client-Admin Portal</div>
+        <div class="sub">Facility Mgmt, DT Builder<br>Analytics, Pricing</div>
+      </div>
+      <div class="box blue">
+        <div class="label">Super-Admin Portal</div>
+        <div class="sub">Tenants, Users<br>Platform Governance</div>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div class="hgroup">
+      <div class="box teal" style="min-width:100px; padding:8px 12px;">
+        <div class="label" style="font-size:10px;">Zustand Store</div>
+      </div>
+      <div class="box teal" style="min-width:100px; padding:8px 12px;">
+        <div class="label" style="font-size:10px;">Location Store</div>
+      </div>
+      <div class="box teal" style="min-width:100px; padding:8px 12px;">
+        <div class="label" style="font-size:10px;">Framer Motion</div>
+      </div>
+      <div class="box teal" style="min-width:100px; padding:8px 12px;">
+        <div class="label" style="font-size:10px;">React Hook Form</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Arrow down -->
+  <div class="arrows">
+    <div class="arrow-line"><div class="head-up"></div><div class="shaft"></div><div class="head"></div></div>
+    <div class="arrow-label">REST JSON + WebSocket</div>
+    <div class="arrow-line"><div class="head-up"></div><div class="shaft"></div><div class="head"></div></div>
+  </div>
+
+  <!-- EXTERNAL SERVICES (side) -->
+  <div style="display:flex; gap:12px; align-items:stretch;">
+
+    <!-- LAYER 2: Backend -->
+    <div class="section" style="border-color:#2E7D32; flex:1;">
+      <div class="section-title" style="color:#1B5E20;">Application Layer — FastAPI / Uvicorn</div>
+
+      <div style="font-size:10px; font-weight:700; color:#666; margin-bottom:6px;">API Endpoints</div>
+      <div class="hgroup">
+        <div class="box green" style="min-width:80px;padding:6px 8px;"><div class="label" style="font-size:10px;">/auth</div></div>
+        <div class="box green" style="min-width:80px;padding:6px 8px;"><div class="label" style="font-size:10px;">/facilities</div></div>
+        <div class="box green" style="min-width:80px;padding:6px 8px;"><div class="label" style="font-size:10px;">/bookings</div></div>
+        <div class="box green" style="min-width:80px;padding:6px 8px;"><div class="label" style="font-size:10px;">/slots</div></div>
+        <div class="box green" style="min-width:80px;padding:6px 8px;"><div class="label" style="font-size:10px;">/payments</div></div>
+        <div class="box green" style="min-width:80px;padding:6px 8px;"><div class="label" style="font-size:10px;">/iot/verify</div></div>
+      </div>
+
+      <div class="divider"></div>
+      <div style="font-size:10px; font-weight:700; color:#666; margin-bottom:6px;">Business Services</div>
+      <div class="hgroup">
+        <div class="box orange" style="padding:8px 10px;">
+          <div class="label" style="font-size:10px;">BookingService</div>
+          <div class="sub">Lock → Overlap → Book</div>
+        </div>
+        <div class="box orange" style="padding:8px 10px;">
+          <div class="label" style="font-size:10px;">PricingService</div>
+          <div class="sub">Time-Quantum Calc</div>
+        </div>
+        <div class="box orange" style="padding:8px 10px;">
+          <div class="label" style="font-size:10px;">PaymentService</div>
+          <div class="sub">Razorpay + HMAC</div>
+        </div>
+        <div class="box orange" style="padding:8px 10px;">
+          <div class="label" style="font-size:10px;">DigitalTwinService</div>
+          <div class="sub">Telemetry Provider</div>
+        </div>
+        <div class="box orange" style="padding:8px 10px;">
+          <div class="label" style="font-size:10px;">WebSocket Mgr</div>
+          <div class="sub">Pub/Sub Channels</div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+      <div style="font-size:10px; font-weight:700; color:#666; margin-bottom:6px;">Repository Layer (Data Access)</div>
+      <div class="hgroup">
+        <div class="box" style="border-color:#AD1457;background:#FCE4EC;padding:6px 10px;">
+          <div class="label" style="font-size:10px;color:#880E4F;">FacilityRepo</div>
+          <div class="sub">Haversine Search</div>
+        </div>
+        <div class="box" style="border-color:#AD1457;background:#FCE4EC;padding:6px 10px;">
+          <div class="label" style="font-size:10px;color:#880E4F;">SlotRepo</div>
+          <div class="sub">FOR UPDATE NOWAIT</div>
+        </div>
+        <div class="box" style="border-color:#AD1457;background:#FCE4EC;padding:6px 10px;">
+          <div class="label" style="font-size:10px;color:#880E4F;">BookingRepo</div>
+          <div class="sub">Overlap + Cleanup</div>
+        </div>
+        <div class="box" style="border-color:#AD1457;background:#FCE4EC;padding:6px 10px;">
+          <div class="label" style="font-size:10px;color:#880E4F;">UserRepo</div>
+          <div class="sub">Tenant Scoped</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- External services column -->
+    <div style="display:flex; flex-direction:column; gap:12px; justify-content:center;">
+      <div class="box purple" style="padding:10px 14px;">
+        <div class="label" style="font-size:10px;">Firebase Auth</div>
+        <div class="sub">RS256 Token</div>
+      </div>
+      <div class="box purple" style="padding:10px 14px;">
+        <div class="label" style="font-size:10px;">Google Maps</div>
+        <div class="sub">Places API</div>
+      </div>
+      <div class="box purple" style="padding:10px 14px;">
+        <div class="label" style="font-size:10px;">Razorpay</div>
+        <div class="sub">HMAC-SHA256</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Arrow down -->
+  <div class="arrows">
+    <div class="arrow-line"><div class="head-up"></div><div class="shaft"></div><div class="head"></div></div>
+    <div class="arrow-label">SQLAlchemy 2.x async (asyncpg)</div>
+    <div class="arrow-line"><div class="head-up"></div><div class="shaft"></div><div class="head"></div></div>
+  </div>
+
+  <!-- LAYER 3: Database -->
+  <div class="section" style="border-color:#F9A825;">
+    <div class="section-title" style="color:#F57F17;">Persistence Layer — PostgreSQL</div>
+    <div class="hgroup">
+      <div class="box amber" style="padding:6px 10px;"><div class="label" style="font-size:10px;">users</div></div>
+      <div class="box amber" style="padding:6px 10px;"><div class="label" style="font-size:10px;">tenants</div></div>
+      <div class="box amber" style="padding:6px 10px;"><div class="label" style="font-size:10px;">facilities</div></div>
+      <div class="box amber" style="padding:6px 10px;"><div class="label" style="font-size:10px;">floors</div></div>
+      <div class="box amber" style="padding:6px 10px;"><div class="label" style="font-size:10px;">parking_slots</div></div>
+      <div class="box amber" style="padding:6px 10px;"><div class="label" style="font-size:10px;">bookings</div></div>
+      <div class="box amber" style="padding:6px 10px;"><div class="label" style="font-size:10px;">payments</div></div>
+      <div class="box amber" style="padding:6px 10px;"><div class="label" style="font-size:10px;">vehicles</div></div>
+    </div>
+  </div>
+
+  <!-- Arrow down -->
+  <div class="arrows">
+    <div class="arrow-line"><div class="head-up"></div><div class="shaft"></div><div class="head"></div></div>
+    <div class="arrow-label">HTTP POST /api/v1/iot/verify</div>
+    <div class="arrow-line"><div class="head-up"></div><div class="shaft"></div><div class="head"></div></div>
+  </div>
+
+  <!-- LAYER 4: IoT -->
+  <div class="section" style="border-color:#C62828;">
+    <div class="section-title" style="color:#B71C1C;">IoT Edge Layer — ESP8266 NodeMCU</div>
+    <div class="hgroup">
+      <div class="box red" style="padding:8px 12px;">
+        <div class="label" style="font-size:10px;">WiFi HTTP Client</div>
+        <div class="sub">ArduinoJson</div>
+      </div>
+      <div class="box red" style="padding:8px 12px;">
+        <div class="label" style="font-size:10px;">16×2 LCD (I2C)</div>
+        <div class="sub">Status Display</div>
+      </div>
+      <div class="box red" style="padding:8px 12px;">
+        <div class="label" style="font-size:10px;">4×4 Keypad</div>
+        <div class="sub">OTP Entry</div>
+      </div>
+      <div class="box red" style="padding:8px 12px;">
+        <div class="label" style="font-size:10px;">SG90 Servo (×2)</div>
+        <div class="sub">180° closed ↔ 90° open</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

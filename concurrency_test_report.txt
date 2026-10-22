@@ -1,0 +1,23 @@
+PARK EASE AI - FRESH EXPERIMENTAL CONCURRENCY REPORT
+============================================================
+
+1. Test Environment:
+- Target Facility: 38cfc93a-6f5c-49f3-9ccf-34187f6d859b
+- Target Slot: parking-slot-1786955426102
+- Time Windows: Fresh, isolated windows starting from Jan 1, 2027
+- Database Check: Direct PostgreSQL COUNT via asyncpg immediately after each run
+
+2. Raw Results Summary:
+- Total Test Runs: 18
+- Total HTTP 500 Errors: 0
+- Total DB Duplicates Observed: 0
+
+Aggregated Results Table:
+Level  | Success  | 409s  | 500s  | Avg Lat    | Max Lat    | Dups 
+-----------------------------------------------------------------
+1      | 1.0      | 0.0   | 0.0   | 116.0      | 296.2      | 0    
+10     | 1.0      | 9.0   | 0.0   | 80.8       | 274.9      | 0    
+25     | 1.0      | 24.0  | 0.0   | 436.6      | 589.9      | 0    
+50     | 1.0      | 49.0  | 0.0   | 725.7      | 834.3      | 0    
+75     | 1.0      | 74.0  | 0.0   | 766.9      | 906.7      | 0    
+100    | 1.0      | 99.0  | 0.0   | 870.2      | 1053.0     | 0    

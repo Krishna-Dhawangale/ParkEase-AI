@@ -1,0 +1,185 @@
+Design and Development of a Smart Vehicle Parking, Slot Reservation, and Intelligent Navigation System
+
+1st Girish Chapekar Department of Computer Science and Engineering
+S. B. Jain Institute of Technology, Management & Research, Nagpur, India girishchapekar3@gmail.com
+
+4th Krishna Dhawangale Department of Computer Science and Engineering
+S. B. Jain Institute of Technology, Management & Research, Nagpur, India krishnadhawangale066@gmail.com
+
+2nd Riya Nitnaware Department of Computer Science and Engineering
+S. B. Jain Institute of Technology, Management & Research, Nagpur, India nitnawareriya144@gmail.com
+
+5th Prathamesh Deshmukh Department of Computer Science and Engineering
+S. B. Jain Institute of Technology, Management & Research, Nagpur, India prathameshdeshmukh090@gmail.com
+
+3rd Neha Asole Department of Computer Science and Engineering
+S. B. Jain Institute of Technology, Management & Research, Nagpur, India nehaasole529@gmail.com
+
+6th Sneha Bhombe (Guide) Department of Computer Science and Engineering
+S. B. Jain Institute of Technology, Management & Research, Nagpur, India Sneha.bhombe@gmail.com 
+
+Abstract— Urban parking search contributes significantly to local traffic congestion, increased carbon emissions, and fuel waste in modern metropolitan areas. Traditional smart parking solutions rely heavily on capital-intensive hardware architectures, such as per-slot ultrasonic sensors, complex localized fog computing nodes, or high-maintenance computer vision cameras utilizing deep learning for Automatic Number Plate Recognition. These hardware-centric approaches present severe economic barriers for independent parking facility owners. In response to this challenge, this paper presents ParkEase AI, a novel software-first, multi-tenant parking management platform that deliberately shifts the computational and operational burden from physical hardware to a highly scalable cloud architecture.
+ParkEase AI integrates geographic facility discovery via the Haversine algorithm, a drag-and-drop 2D Digital Twin builder for real-time facility configuration, temporal slot reservation algorithms, and strict database-level concurrency control using pessimistic row-level locking. The key novelty is the integration of this interactive Digital Twin with software-first temporal slot allocation, enabling facilities to be digitally modeled and managed without requiring any per-slot physical occupancy sensors. Furthermore, physical hardware is intentionally minimized to a single, lightweight edge-verification gateway utilizing an ESP8266 microcontroller for One-Time Password validation. This software-defined architecture significantly reduces initial deployment costs, eliminates continuous hardware maintenance overhead, and offers unprecedented scalability for diverse parking facility operators under a Platform-as-a-Service model.
+
+Keywords—smart parking, IoT edge, multi-tenant architecture, software-first allocation, pessimistic concurrency control, digital twin.
+
+I. INTRODUCTION
+The rapid and unstructured increase in urban vehicle density has exacerbated the global challenge of finding available parking spaces. As modern metropolitan areas transition into "Smart Cities," the inefficiencies of traditional parking management have become glaringly apparent. Empirical traffic studies consistently indicate that drivers actively searching for parking—often referred to as "cruising"—
+
+Previous studies have reported that vehicles searching for parking can contribute considerably to urban traffic congestion, particularly in densely populated areas [1]. This additional circulation can increase travel time, fuel consumption, and associated emissions. This phenomenon not only wastes millions of hours of human productivity annually but also acts as a primary catalyst for localized air pollution and greenhouse gas emissions, directly countering global sustainability initiatives [2]. To mitigate these adverse effects, various Internet of Things (IoT) driven smart parking management systems have been proposed over the last decade [3]. These systems typically promise real-time availability tracking and automated navigation. However, despite intense academic research, the commercial adoption of these systems by independent, small-to-medium facility owners remains disproportionately low. The primary bottleneck is the severe economic barrier to entry associated with physical hardware procurement, complex installation across expansive concrete structures, and the inevitable ongoing maintenance of hundreds of individual sensors [4]. Traditional architectures assume that parking management must be a strictly hardware-bound monitoring problem. ParkEase AI fundamentally addresses these economic and logistical limitations by introducing a Platform-as-a-Service (PaaS) paradigm to parking management. By centralizing the system complexity within a highly available cloud backend, ParkEase AI democratizes smart parking technology. It allows independent facility owners to digitize their physical spaces using an interactive, browser-based Digital Twin builder without requiring any in-ground sensor installation. Drivers can autonomously discover, reserve, and pay for specific slots in real-time [5]. Crucially, by computing slot availability strictly through mathematical temporal reservation overlaps and pessimistic database locking, ParkEase AI completely eliminates the absolute necessity for in-ground or ceiling-mounted per-slot occupancy sensors. This shifts the architectural focus from hardware observation to software allocation. As a primary research contribution, this paper presents an interactive drag-and-drop Digital Twin builder that enables facility operators to construct and persist a virtual representation of parking infrastructure, linking visual slot entities directly with reservation, pricing, and real-time allocation states. The remainder of this paper is organized as follows: Section II reviews existing literature and identifies the "software-first" research gap. Section III details the multi-tier system architecture and the separation of concerns across the React frontend and FastAPI backend. Section IV delves into the core mathematical algorithms and the real-time Digital Twin engine. Section V outlines the minimalist IoT edge-verification gateway used for physical access control. Section VI discusses the performance and economic advantages of the proposed system, followed by the conclusion and future research directions in Section VII.
+
+II. LITERATURE REVIEW AND RESEARCH GAPS
+Recent comprehensive surveys on IoT-driven smart parking systems highlight three primary technological approaches currently dominating the academic and commercial landscape [1], [6]. However, each approach presents distinct limitations that ParkEase AI seeks to overcome.
+
+A. Sensor-Based and Fog Computing Systems
+The most prevalent architecture involves deploying ultrasonic, magnetic, or infrared sensors at every individual parking slot [7]. These sensors continuously monitor occupancy and transmit state changes via Zigbee, LoRaWAN, or Wi-Fi to a local fog computing node, which aggregates data before sending it to the cloud [6]. While highly accurate in determining physical occupancy, these systems can involve substantial deployment and maintenance costs, particularly when a large number of parking spaces must be monitored. A facility with 500 slots requires 500 individual sensors, massive wiring or battery replacement schedules, and continuous recalibration to prevent false positives caused by debris or environmental changes.
+
+B. Computer Vision (CV) and ANPR Approaches
+A newer paradigm replaces individual sensors with strategically placed CCTV cameras, utilizing Convolutional Neural Networks (CNNs) like YOLO (You Only Look Once) to monitor multiple slots simultaneously and read license plates (ANPR) [3], [9]. While this reduces the sheer number of hardware devices, it introduces massive computational overhead. Processing high-definition video streams in real-time requires expensive GPU clusters at the edge. Furthermore, CV systems are notoriously fragile; their accuracy plummets during heavy rain, fog, low-light conditions, or when vehicles occlude one another in dense lots [7].
+
+C. The "Software-First" Research Gap
+Existing literature largely treats parking as a hardware monitoring problem rather than a software allocation problem [4], [8]. Reservation-based systems exist [2], [5], but they often lack robust concurrency control. Unlike conventional smart parking systems that primarily use hardware sensors to observe physical occupancy, ParkEase AI introduces a software-defined Digital Twin that allows facility operators to model parking infrastructure interactively and derive slot availability purely from temporal reservation states.
+
+D. Research Novelty
+The core novelties and contributions of ParkEase AI are summarized as follows:
+- Drag-and-Drop Digital Twin Builder: Facility admins visually create their parking layout. Elements are digitally mapped to the database without manual code configuration.
+- Digital Twin & Reservation Integration: Virtual slots are directly connected to booking states, dynamically representing reservation availability without physical sensors.
+- Multi-Tenant Platform: A single unified platform supports multiple facility owners, with strictly isolated Customer, Client Admin, and Super Admin portals.
+- Intelligent Discovery & Navigation: Geographic distance calculations (Haversine algorithm) combine facility discovery directly with slot reservation.
+- Lightweight IoT Edge Verification: Instead of deploying per-slot sensors, the architecture utilizes a single, low-cost edge gateway (ESP8266, Keypad, LCD, SG90 servo) for secure entry verification.
+
+
+III. SYSTEM ARCHITECTURE AND DESIGN
+ParkEase AI is constructed upon a loosely coupled, multi-tier client-server architecture. The system strictly separates concerns across the presentation, application, and persistence layers to ensure modularity, maintainability, and horizontal scalability.
+
+A. Presentation Layer (React 19 SPA)
+The frontend is implemented as a highly responsive Single Page Application (SPA) using React 19 and TypeScript. To manage diverse user roles securely and efficiently, the frontend is structurally partitioned into three distinct, route-protected portals:
+- Customer Portal: Provides an intuitive interface for drivers to search locations, view 2D Digital Twin layouts, book slots, process payments, and manage active digital tickets.
+- Client-Admin Portal: Serves as the dashboard for facility owners to define dynamic pricing, view analytics, and utilize a drag-and-drop canvas to build their facility's Digital Twin.
+- Super-Admin Portal: A centralized governance dashboard for platform administrators to manage tenants, audit user roles, and monitor system health.
+Client-side state management is handled by Zustand, which provides a lightweight, unopinionated flux-like store, significantly reducing the boilerplate associated with Redux. The Google Maps SDK is deeply integrated for spatial rendering and geocoding.
+
+B. Application Layer (FastAPI and Python)
+The core business logic resides in a high-performance, asynchronous Python application powered by the FastAPI framework and served via Uvicorn. The ASGI (Asynchronous Server Gateway Interface) standard allows the backend to handle thousands of concurrent I/O-bound requests non-blocking. Key micro-services include:
+- AuthService: Interacts with the Firebase Admin SDK to verify RS256 cryptographic signatures on incoming JSON Web Tokens (JWTs), ensuring stateless, secure authentication.
+- BookingService: The most critical module, responsible for orchestrating the locking of slots, verifying temporal overlaps, and advancing the finite state machine of a booking (PENDING_PAYMENT -> CONFIRMED -> ACTIVE -> COMPLETED).
+- PaymentService: Generates secure order payloads and verifies incoming webhook signatures using HMAC-SHA256 cryptography via the Razorpay API.
+- WebSocketManager: Manages persistent TCP connections, enabling real-time telemetry push notifications to the frontend's Digital Twin canvas without HTTP polling overhead.
+
+C. Persistence Layer (PostgreSQL 3NF)
+Data durability, relational integrity, and ACID (Atomicity, Consistency, Isolation, Durability) compliance are guaranteed by a robust PostgreSQL database. The backend communicates with the database asynchronously using the asyncpg driver and the SQLAlchemy 2.x Object-Relational Mapper (ORM). The database schema is strictly normalized to the Third Normal Form (3NF) across 8 core entities (Users, Tenants, Facilities, Floors, Slots, Bookings, Payments, Vehicles). Referential integrity is enforced via cascading foreign keys, and soft-delete mechanisms (deleted_at timestamps) are employed to maintain immutable audit trails for financial and booking records.
+
+IV. SLOT ALLOCATION AND INTELLIGENT ALGORITHMS
+The intelligence of ParkEase AI relies on deterministic algorithms rather than heuristic machine learning, providing predictable and deterministic processing for financial, spatial, and reservation-related transactions.
+
+A. Geographic Spatial Discovery (Haversine Algorithm) 
+To identify nearby parking facilities based on a user's GPS coordinates, the backend implements the Haversine formula directly within the SQLAlchemy query engine. This computes the great-circle distance between two points on a sphere, filtering facilities within a defined radius. The mathematical implementation is derived as:
+d = 2r * arcsin(√(sin^2((lat2 - lat1)/2) + cos(lat1) * cos(lat2) * sin^2((lon2 - lon1)/2)))      (1)
+This allows the system to perform radius-based spatial queries purely via trigonometry, negating the architectural complexity of deploying PostGIS extensions for a minimal viable product.
+
+B. Concurrency Control: Pessimistic Row-Level Locking 
+A major flaw in naive reservation systems is the "double-booking" race condition, where two concurrent users request the same slot at the exact same millisecond. ParkEase AI solves this using database-level pessimistic locking. When a booking transaction initiates, the BookingService executes a raw SQL equivalent of: 
+SELECT * FROM parking_slots WHERE id = :slot_id FOR UPDATE NOWAIT 
+The FOR UPDATE clause instructs PostgreSQL to acquire a write lock on that specific row. The critical NOWAIT modifier ensures that if Thread B attempts to read the row while Thread A holds the lock, Thread B does not queue and wait; instead, it immediately throws a DBAPIError. The FastAPI backend catches this exception and returns an immediate HTTP 409 Conflict to User B, ensuring absolute transactional safety.
+
+C. Temporal Overlap Boolean Logic
+In ParkEase AI, a slot's availability is not a static boolean column in a database. It is a dynamic state computed temporally. To verify if a slot is available for a requested [New_Start, New_End] interval, the system queries all existing bookings for that slot. An overlap exists if and only if: 
+(Existing_Start < New_End) AND (Existing_End > New_Start)          (2) 
+If the SQL query returns any rows matching this condition (where the booking status is not CANCELLED), the backend definitively knows the slot is occupied during that specific future window, and the booking request is securely rejected.
+
+D. Dynamic Pricing and Time-Quantum Calculation
+To ensure fair billing while protecting the facility owner's minimum revenue thresholds, the PricingService utilizes a discrete mathematical ceiling function based on a defined time quantum (e.g., 30-minute intervals). The formula applied is:
+Total Price = Base Rate Per Hour * ceil(Duration in Hours * 2) / 2         (3)
+This guarantees that a user booking for 1 hour and 15 minutes is accurately billed for 1.5 hours, automating complex prorated billing logic without human intervention.
+
+E. Interactive Digital Twin Builder and Real-Time Synchronization
+Instead of relying on hardware to detect vehicle presence, ParkEase AI employs an interactive, browser-based 2D Digital Twin builder. Facility administrators utilize a drag-and-drop canvas to visually design the facility, placing physical elements such as standard slots, EV slots, driveways, and gates. The visual layout, including coordinates, dimensions, and element types, is persisted securely in the PostgreSQL database. When a booking state transitions (e.g., a customer books a slot), the underlying software allocation engine triggers a WebSocket event. The corresponding virtual slot on the Digital Twin updates its state instantly (e.g., from AVAILABLE to OCCUPIED) across all connected client interfaces without requiring page reloads. The customer is provided a read-only view of this real-time layout to securely select and book available slots, ensuring the Digital Twin remains perfectly synchronized with the database source of truth.
+
+V. IOT EDGE PROTOTYPE INTEGRATION
+By shifting availability logic to the cloud database, the physical hardware requirement is drastically simplified. ParkEase AI requires only a lightweight edge-verification gateway at the facility entrance, removing the need for internal mesh networking.
+
+A. Hardware Specifications and Constraints
+The prototype utilizes the ESP8266 NodeMCU, chosen for its integrated 802.11 b/g/n Wi-Fi capabilities and low cost. The peripheral interfaces include:
+- Input: A standard 4x4 Matrix Keypad for users to enter their digital OTP.
+- Output: A 16x2 I2C LCD Display (Address 0x27) for real-time status feedback.
+- Actuation: SG90 Micro Servo Motors connected via GPIO PWM pins to simulate physical barrier gates.
+
+B. Verification Workflow and HTTP Protocol
+- Upon successful cloud payment, the FastAPI backend generates a cryptographically secure, 4-digit One-Time Password (OTP) linked to the CONFIRMED booking.
+- The driver arrives at the physical facility and inputs the OTP via the keypad.
+- The ESP8266, utilizing the ESP8266HTTPClient library, serializes a JSON payload (using ArduinoJson) containing the Facility ID, hardware secret, and the entered OTP.
+- An HTTP POST request is transmitted over TLS to the cloud /api/v1/iot/verify endpoint.
+- The cloud evaluates the OTP validity, ensures the current UTC timestamp falls within the booked temporal window, and prevents replay attacks by ensuring the booking is not already ACTIVE.
+- Upon successful validation, the cloud returns a 200 OK JSON response with an action: OPEN_GATE directive.
+- The ESP8266 parses the directive and writes a PWM signal to the SG90 Servo, shifting the barrier from a 180° (Closed) resting state to a 90° (Open) state, allowing physical entry.
+
+
+VI. RESULTS AND PERFORMANCE ANALYSIS
+
+A. User Interface and System Implementation
+The practical implementation of ParkEase AI demonstrates a highly intuitive, responsive interface across both customer and administrative portals.
+- Customer Facility Discovery: The system utilizes the Google Maps SDK and Haversine spatial queries to allow users to discover nearby parking facilities in real-time, displaying live availability metrics prior to booking.
+- Real-Time Digital Twin Visualization: During the booking flow, customers interact with a read-only rendering of the facility's Digital Twin. The system uses WebSockets to dynamically color-code slots (e.g., green for available, red for occupied) based on backend reservation states.
+- Temporal Reservation Engine: The booking interface enforces strict temporal intervals, querying the PostgreSQL database to ensure the selected time quantum does not overlap with existing reservations for the chosen slot.
+- Digital Token and Edge Verification: Upon payment confirmation, the cloud generates a cryptographic digital pass and a 4-digit One-Time Password (OTP). This OTP is manually entered at the ESP8266 IoT gateway for physical entry authentication.
+- Interactive Digital Twin Builder (Admin): The core novelty is realized in the Client Admin portal, where facility operators utilize a drag-and-drop canvas to digitally model their physical infrastructure, seamlessly linking visual elements to the backend database.
+
+B. Performance Metrics
+The architectural shift to a software-first paradigm yields significant operational benefits:
+
+Capital Expenditure (CAPEX) Reduction: ParkEase AI eliminates the requirement for dedicated per-slot occupancy sensors by adopting a software-first reservation and Digital Twin architecture. This design can significantly reduce the initial hardware investment for large parking facilities while also lowering installation, wiring, and long-term maintenance requirements compared to sensor-intensive parking systems.
+
+System Performance and Concurrency Efficacy: To evaluate the efficacy of the pessimistic concurrency control algorithm (Strict Two-Phase Locking), a controlled load-testing experiment was designed to simulate extreme booking contention. The evaluation utilized a local client/server environment running the FastAPI backend and PostgreSQL database. This isolated environment was chosen to evaluate the database concurrency handling mechanisms without introducing external mobile network latency variations.
+
+The experiment dispatched simultaneous booking requests targeting the exact same parking slot and identical time window across six concurrency levels (1, 10, 25, 50, 75, and 100 simultaneous requests). To ensure strict state isolation, each concurrency level was executed three independent times.
+
+The experiment demonstrated correct concurrent-booking behavior under the tested local workload up to 100 simultaneous requests. Across all 18 test iterations, exactly 1 booking request successfully committed to the database (HTTP 201). The remaining concurrent requests correctly triggered a database lock rejection, which the backend safely translated into an HTTP 409 Conflict. Crucially, the system returned zero HTTP 500 Internal Server Errors, and direct database verification confirmed a 0% double-booking rate.
+
+Table 1: Concurrency Resolution and Latency (Averaged across 3 independent runs)
+| Concurrent Requests | Successful Bookings | HTTP 409 Conflict | HTTP 500 Error | Avg Latency (ms) | Max Latency (ms) | DB Duplicates |
+|---------------------|---------------------|-------------------|----------------|------------------|------------------|---------------|
+| 1                   | 1                   | 0                 | 0              | 116.0            | 296.2            | 0             |
+| 10                  | 1                   | 9                 | 0              | 80.8             | 274.9            | 0             |
+| 25                  | 1                   | 24                | 0              | 436.6            | 589.9            | 0             |
+| 50                  | 1                   | 49                | 0              | 725.7            | 834.3            | 0             |
+| 75                  | 1                   | 74                | 0              | 766.9            | 906.7            | 0             |
+| 100                 | 1                   | 99                | 0              | 870.2            | 1053.0           | 0             |
+
+*(Note to authors: Insert `graph1_avg_latency.png` here with the caption: Fig 8. Concurrent Requests vs Average End-to-End HTTP Latency)*
+
+*(Note to authors: Insert `graph2_max_latency.png` here with the caption: Fig 9. Concurrent Requests vs Maximum End-to-End HTTP Latency)*
+
+*(Note to authors: Insert `graph3_outcomes.png` here with the caption: Fig 10. Concurrent Requests vs HTTP Response Outcomes)*
+
+As shown in Table 1 and Figures 8-10, the average end-to-end HTTP request-response latency increased predictably as concurrency scaled. This latency increase represents the application safely queuing database connection pool requests while verifying temporal overlap constraints. The system successfully prioritized data integrity over speed, ensuring that no duplicate bookings occurred even when the connection pool was saturated. While this evaluation proves the correctness of the software-level locking architecture, it does not establish production-scale performance over external mobile networks, which remains part of future work.
+
+Hardware Reliability: The ESP8266 edge gateway performs single-purpose HTTP requests. Without the need to maintain a complex local mesh network (e.g., Zigbee routing tables), hardware uptime is significantly increased, and points of failure are localized to a single easily replaceable ₹400 microcontroller.
+
+
+VII. CONCLUSION AND FUTURE SCOPE
+
+A. Conclusion
+ParkEase AI demonstrates a software-first approach to smart parking management that integrates parking discovery, reservation, intelligent navigation, and physical access verification within a unified multi-tenant platform. The proposed system combines a drag-and-drop 2D Digital Twin builder with temporal slot allocation and pessimistic database-level concurrency control, enabling facility operators to digitally model and manage parking infrastructure without requiring per-slot occupancy sensors. The Digital Twin further connects the virtual parking layout with reservation and allocation states, providing a consistent software representation of the facility. A lightweight ESP8266-based IoT edge gateway extends the platform to physical access control through OTP-based verification and servo-actuated gate operation. Overall, the architecture demonstrates that intelligent parking management can be achieved with reduced dependence on distributed hardware while maintaining modularity, scalability, and centralized control.
+
+B. Limitations
+The current implementation assumes reservation compliance and relies on a single OTP-verified edge gateway; it does not independently detect unauthorized or unreserved parking within a facility without additional in-facility sensing hardware. The system's latency and scalability characteristics reflect its architectural design under local, isolated concurrency testing and have not yet been validated through large-scale production field deployments over mobile networks, which is identified as a direction for future work.
+
+C. Future Scope
+Future development will focus on extending the software-first architecture while retaining its low-hardware-dependency principle. A hybrid edge-AI approach could be introduced at facility entrances and exits using Automatic Number Plate Recognition (ANPR) to automate vehicle authentication and reduce dependence on manual OTP entry. The Digital Twin can be further enhanced with advanced real-time analytics, occupancy prediction, dynamic pricing, and richer facility simulation capabilities. Redis-based caching and distributed synchronization can also be explored to improve performance for large-scale deployments with high volumes of concurrent reservations. Additionally, future implementations may integrate EV charging management, multi-gate IoT deployment, and real-world large-scale validation across multiple parking facilities.
+
+ACKNOWLEDGMENT
+The authors thank the Department of Computer Science and Engineering, S. B. Jain Institute of Technology, Management & Research, Nagpur, for the guidance, infrastructure, and support extended during this work.
+
+REFERENCES
+[1] T.-N. Pham, D.-T. Mai and X.-K. Pham, "Smart Parking Services: An Overall Solution Based on Internet of Things and Fog Computing," in IEEE Access, vol. 11, pp. 112929-112939, 2023, doi: 10.1109/ACCESS.2023.3323861.
+[2] J. S, G. Chandrasekaran, M. S. G, Y. P, V. M and S. M. S, "IntelliPark-Intelligent IoT-based Parking System," 2025 7th International Conference on Inventive Material Science and Applications (ICIMA), Namakkal, India, 2025, pp. 895-901, doi: 10.1109/ICIMA64861.2025.11073875.
+[3] M. R. Alam, S. Saha, M. B. Bostami, M. S. Islam, M. S. Aadeeb and A. K. M. M. Islam, "A Survey on IoT Driven Smart Parking Management System: Approaches, Limitations and Future Research Agenda," in IEEE Access, vol. 11, pp. 119523-119543, 2023, doi: 10.1109/ACCESS.2023.3327306.
+[4] Hongwei Wang and Wenbo He, "A Reservation-based Smart Parking System," 2011 IEEE Conference on Computer Communications Workshops (INFOCOM WKSHPS), Shanghai, 2011, pp. 690-695, doi: 10.1109/INFCOMW.2011.5928901.
+[5] K. Yadav and S. Roy, "Smart Parking System Using YOLO, ANPR and MQTT with Artificial Intelligence Features," 2025 3rd International Conference on Intelligent Data Communication Technologies and Internet of Things (IDCIoT), Bengaluru, India, 2025, pp. 948-953, doi: 10.1109/IDCIOT64235.2025.10914954.
+[6] J. G. Cuartero, "Smart Parking Management System for University," 2025 International Conference on Machine Learning and Autonomous Systems (ICMLAS), Prawet, Thailand, 2025, pp. 853-858, doi: 10.1109/ICMLAS64557.2025.10968731.
+[7] Pranaav S. and Usha Rani Seshasayee, "Automated Parking Management System Using Computer Vision and Parking Optimization," 2025 11th International Conference on Communication and Signal Processing (ICCSP), 2025, pp. 1350–1355, doi: 10.1109/ICCSP64183.2025.11089140.
+[8] T. Murugan, H. Mohammed, H. Fitigu and S. Yigezu, "Smart Parking Innovations using Internet of Things, Computer Vision, and Artificial Intelligence - Recent Research Solutions," 2025 International Conference on Communication, Computing, Networking, and Control in Cyber-Physical Systems (CCNCPS), Dubai, United Arab Emirates, 2025, pp. 55-62, doi: 10.1109/CCNCPS66785.2025.11135545.
+[9] K. Aftab et al., "Reducing Parking Space Search Time and Environmental Impacts: A Technology Driven Smart Parking Case Study," in IEEE Technology and Society Magazine, vol. 39, no. 3, pp. 62-75, Sept. 2020, doi: 10.1109/MTS.2020.3012329.
+[10] L. Mainetti, L. Patrono, M. L. Stefanizzi and R. Vergallo, "A Smart Parking System based on IoT protocols and emerging enabling technologies," 2015 IEEE 2nd World Forum on Internet of Things (WF-IoT), Milan, Italy, 2015, pp. 764-769, doi: 10.1109/WF-IoT.2015.7389150.
+[11] Shubham, Anil Kumar, Sumit Kumar, et al. "AI-Powered Smart Parking: Reducing Traffic Congestion Through Intelligent Allocation." International Journal for Research Trends and Innovation (IJRTI), vol. 10, no. 4, 2025, pp. 1060–1065, Paper ID: IJRTI2504169.
+[12] P. R. Ranjani and N. Harini, "IoT Based Cloud-Integrated Smart Parking System with Reservation," 2024 International Conference on System, Computation, Automation and Networking (ICSCAN), PUDUCHERRY, India, 2024, pp.1-4, doi: 10.1109/ICSCAN62807.2024.10894637.

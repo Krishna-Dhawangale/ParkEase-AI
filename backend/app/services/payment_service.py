@@ -46,7 +46,8 @@ class PaymentService:
             raise HTTPException(status_code=status.HTTP_410_GONE, detail="Payment window expired")
 
         amount_in_paise = int(booking.total_amount * 100)
-        currency = booking.currency or "INR"
+        # Razorpay Test mode requires INR. We override the facility currency to guarantee payment works for all facilities.
+        currency = "INR"
         
         order_id = ""
         # Create Razorpay Order

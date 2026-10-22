@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #ffffff;
+    display: flex;
+    justify-content: center;
+    padding: 40px;
+    margin: 0;
+  }
+  .container {
+    width: 800px;
+    display: flex;
+    flex-direction: column;
+    gap: 30px;
+  }
+  .title {
+    text-align: center;
+    font-size: 24px;
+    font-weight: bold;
+    color: #333;
+    margin-bottom: 10px;
+  }
+  .layer {
+    border: 2px solid #ccc;
+    border-radius: 8px;
+    padding: 20px;
+    position: relative;
+    background: #fdfdfd;
+  }
+  .layer-title {
+    position: absolute;
+    top: -12px;
+    left: 20px;
+    background: #fff;
+    padding: 0 10px;
+    font-weight: bold;
+    color: #555;
+    font-size: 14px;
+  }
+  .box-container {
+    display: flex;
+    justify-content: space-around;
+    gap: 15px;
+  }
+  .box {
+    border: 2px solid;
+    border-radius: 6px;
+    padding: 15px;
+    text-align: center;
+    flex: 1;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .box-sub {
+    font-size: 11px;
+    color: #666;
+    margin-top: 5px;
+    font-weight: normal;
+  }
+  
+  /* Colors */
+  .frontend { border-color: #1976D2; background: #E3F2FD; color: #0D47A1; }
+  .backend { border-color: #2E7D32; background: #E8F5E9; color: #1B5E20; }
+  .database { border-color: #F57F17; background: #FFF9C4; color: #F57F17; }
+  .iot { border-color: #C62828; background: #FFEBEE; color: #B71C1C; }
+  .external { border-color: #7B1FA2; background: #F3E5F5; color: #4A148C; border-style: dashed; }
+  
+  .arrow {
+    text-align: center;
+    color: #666;
+    font-size: 12px;
+    font-weight: bold;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: -10px 0;
+  }
+  .arrow::before {
+    content: "↓";
+    font-size: 24px;
+    line-height: 20px;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <div class="title">ParkEase AI System Architecture</div>
+
+  <div class="layer" style="border-color: #1976D2;">
+    <div class="layer-title" style="color: #1976D2;">Presentation Layer (React 19 + TypeScript)</div>
+    <div class="box-container">
+      <div class="box frontend">Customer Portal<div class="box-sub">Search, Book, Pay</div></div>
+      <div class="box frontend">Client-Admin Portal<div class="box-sub">Facility Mgmt, Analytics</div></div>
+      <div class="box frontend">Super-Admin Portal<div class="box-sub">Platform Governance</div></div>
+    </div>
+  </div>
+
+  <div class="arrow">REST API & WebSockets</div>
+
+  <div style="display: flex; gap: 30px;">
+    <div class="layer" style="border-color: #2E7D32; flex: 2;">
+      <div class="layer-title" style="color: #2E7D32;">Application Layer (FastAPI + Python)</div>
+      <div class="box-container" style="flex-wrap: wrap;">
+        <div class="box backend" style="min-width: 40%;">Auth & Users<div class="box-sub">Firebase Token Verify</div></div>
+        <div class="box backend" style="min-width: 40%;">Booking & Pricing<div class="box-sub">Row-level Locking</div></div>
+        <div class="box backend" style="min-width: 40%;">Digital Twin<div class="box-sub">Live Slot Telemetry</div></div>
+        <div class="box backend" style="min-width: 40%;">IoT Verification API<div class="box-sub">Hardware Integration</div></div>
+      </div>
+    </div>
+
+    <div class="layer" style="border-color: #7B1FA2; flex: 1;">
+      <div class="layer-title" style="color: #7B1FA2;">External Cloud Services</div>
+      <div class="box-container" style="flex-direction: column;">
+        <div class="box external">Firebase Auth</div>
+        <div class="box external">Google Maps API</div>
+        <div class="box external">Razorpay Gateway</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display: flex; gap: 30px; justify-content: center;">
+    <div style="flex: 1; display: flex; flex-direction: column;">
+      <div class="arrow">SQLAlchemy (asyncpg)</div>
+      <div class="layer" style="border-color: #F57F17; height: 100%;">
+        <div class="layer-title" style="color: #F57F17;">Persistence Layer</div>
+        <div class="box database" style="height: 100%; display: flex; flex-direction: column; justify-content: center;">
+          PostgreSQL Database
+          <div class="box-sub">users, facilities, slots, bookings, payments</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="flex: 1; display: flex; flex-direction: column;">
+      <div class="arrow">HTTP POST /iot/verify</div>
+      <div class="layer" style="border-color: #C62828; height: 100%;">
+        <div class="layer-title" style="color: #C62828;">IoT Edge Hardware</div>
+        <div class="box iot" style="height: 100%; display: flex; flex-direction: column; justify-content: center;">
+          ESP8266 NodeMCU
+          <div class="box-sub">16x2 LCD • 4x4 Keypad • SG90 Servos</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>

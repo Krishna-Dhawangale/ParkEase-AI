@@ -311,9 +311,13 @@ export const AuthService = {
     await firebaseUpdateProfile(currentUser, { photoURL: '' });
 
     // Step 4: Clear requiresPasswordChange flag in Realtime Database
-    await update(ref(db, `users/${currentUser.uid}`), {
-      requiresPasswordChange: false
-    });
+    try {
+      await update(ref(db, `users/${currentUser.uid}`), {
+        requiresPasswordChange: false
+      });
+    } catch (rtdbError) {
+      console.warn('[AuthService] RTDB update failed during password change (permissions likely denied).', rtdbError);
+    }
     
     // Step 5: Clear flag in Postgres Backend
     try {
@@ -343,13 +347,29 @@ export const AuthService = {
       }
 
       // Sync to Firebase Realtime Database (Postgres ID)
-      const userRef = ref(db, `users/${userId}`);
-      await update(userRef, data);
+      try {
+        const userRef = ref(db, `users/${userId}`);
+        await update(userRef, data);
+        
+        if (currentUser.uid !== userId) {
+          const currentUserRef = ref(db, `users/${currentUser.uid}`);
+          await update(currentUserRef, data);
+        }
+      } catch (rtdbError) {
+        console.warn('[AuthService] RTDB update failed (permissions likely denied). Syncing with backend instead.', rtdbError);
+      }
       
-      // Also sync to current Firebase UID if different, to ensure next login picks it up
-      if (currentUser.uid !== userId) {
-        const currentUserRef = ref(db, `users/${currentUser.uid}`);
-        await update(currentUserRef, data);
+      // Sync with Postgres backend
+      try {
+        const { ApiClient } = await import('../lib/api-client');
+        await ApiClient.patch('/users/me', {
+          first_name: data.firstName,
+          last_name: data.lastName,
+          phone: data.phone,
+          city: data.city,
+        });
+      } catch (backendError) {
+        console.error('[AuthService] Failed to sync profile with backend', backendError);
       }
     } catch (error: any) {
       throw new Error(mapFirebaseError(error, 'Failed to update profile'));

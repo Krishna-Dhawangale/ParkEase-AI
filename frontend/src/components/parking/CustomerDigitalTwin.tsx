@@ -134,7 +134,8 @@ export function CustomerDigitalTwin({ facilityId, slots, selectedSlotId, onSlotS
 
       if (isParkingSlot) {
         totalSlots++;
-        liveSlot = slots.find(s => s.id === item.id);
+        const prefixedId = facilityId ? `${facilityId.substring(0,8)}_${item.id}` : '';
+        liveSlot = slots.find(s => s.id === item.id || s.id === prefixedId);
         
         if (liveSlot) {
           if (liveSlot.status === 'MAINTENANCE') {
@@ -152,14 +153,11 @@ export function CustomerDigitalTwin({ facilityId, slots, selectedSlotId, onSlotS
           
           isClickable = liveSlot.isBookable && liveSlot.status !== 'MAINTENANCE';
         } else {
-          // Fallback if not found in live availability (maybe it's not managed via backend slots API)
-          if (computedStatus === 'maintenance') maintenanceSlots++;
-          else if (computedStatus === 'occupied') bookedSlots++;
-          else {
-            computedStatus = 'available';
-            availableSlots++;
-            isClickable = true; // allow click if it is just a layout slot without live state
-          }
+          // If not found in live availability, it means the slot doesn't exist in the backend DB yet.
+          // It cannot be booked.
+          computedStatus = 'maintenance'; // Show as unavailable/maintenance
+          maintenanceSlots++;
+          isClickable = false;
         }
       }
 
@@ -215,7 +213,7 @@ export function CustomerDigitalTwin({ facilityId, slots, selectedSlotId, onSlotS
           layout
           onClick={() => {
             if (isClickable) {
-              onSlotSelect(item.id);
+              onSlotSelect(liveSlot?.id || item.id);
             }
           }}
           className={cn(

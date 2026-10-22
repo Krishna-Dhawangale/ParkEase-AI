@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { 
   Home, Search, Calendar, Box, Wallet, Car, Activity, CreditCard,
@@ -39,8 +39,14 @@ export function CustomerLayout() {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [hasVehicles, setHasVehicles] = useState(false);
+  const [currentTime, setCurrentTime] = useState(new Date());
   
   const { isLoaded } = useGoogleMaps();
+
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   React.useEffect(() => {
     const fetchVehicles = async () => {
@@ -384,6 +390,16 @@ export function CustomerLayout() {
                 3
               </span>
             </button>
+
+            {/* Minimal Clock */}
+            <div className="hidden lg:flex flex-col items-end justify-center mr-2 ml-1 text-right">
+              <span className="text-[11px] font-bold text-gray-900 dark:text-white tabular-nums leading-tight tracking-tight">
+                {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              </span>
+              <span className="text-[9px] font-medium text-gray-500 dark:text-[#A1A6C4] uppercase tracking-wider leading-tight">
+                {currentTime.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
+              </span>
+            </div>
             
             <div className="hidden sm:block">
               <ThemeToggle size="sm" />

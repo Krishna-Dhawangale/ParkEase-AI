@@ -23,6 +23,7 @@ import { NotificationsPage } from './pages/Notifications/NotificationsPage';
 import { ProjectWorkflowPage } from './pages/ProjectWorkflow/ProjectWorkflowPage';
 import { adminRoutes } from './routes/AdminRoutes';
 import { superAdminRoutes } from './portals/super-admin/routes/SuperAdminRoutes';
+import { QRVerifyPage } from './portals/customer/pages/QRVerifyPage';
 
 // Auth Pages
 import { UserAuthPage } from './pages/Auth/UserAuthPage';
@@ -41,6 +42,9 @@ function App() {
       <Routes>
         {/* Public landing */}
         <Route path="/" element={<LandingPage />} />
+        
+        {/* Public QR verification — no auth required */}
+        <Route path="/verify/:bookingId" element={<QRVerifyPage />} />
         
         {/* Auth Routes */}
         <Route path="/login/user" element={<UserAuthPage />} />

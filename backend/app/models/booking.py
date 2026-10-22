@@ -30,6 +30,7 @@ class Booking(Base):
 
     # QR gate pass — generated on CONFIRMED, valid until end_time
     qr_code_token = Column(String, nullable=True)  # QR_<uuid4_hex>
+    gate_otp = Column(String, nullable=True)  # 4-digit verification OTP
 
     # Payment hold TTL
     payment_expires_at = Column(DateTime(timezone=True), nullable=True)

@@ -160,15 +160,20 @@ export interface Booking {
   slotName?: string;
   vehicleId?: string;
   vehiclePlate: string;
+  vehicleModel?: string;
+  vehicleColor?: string;
   startTime: string;          // ISO 8601 UTC — frontend computes countdown
   endTime: string;            // ISO 8601 UTC — frontend computes countdown
   totalAmount: number;
   currency: string;
   status: BookingStatus;
   qrCodeToken?: string;
+  gateOtp?: string;
   isActive: boolean;          // Computed by backend
   paymentExpiresAt?: string;  // For PENDING_PAYMENT TTL countdown
   createdAt: string;
+  ownerName?: string;
+  ownerPhone?: string;
 }
 
 export interface MyBookingsData {

@@ -20,7 +20,7 @@ class Facility(Base):
     longitude = Column(Float, nullable=True)
     capacity = Column(Integer, default=0)
     base_price_per_hour = Column(Float, default=10.0)
-    currency = Column(String, default="USD")
+    currency = Column(String, default="INR")
     status = Column(String, default="DRAFT")
     is_active = Column(Boolean, default=True)
     draft_digital_twin_json = Column(JSON, nullable=True) # Stores the complete TwinBuilderProject state for drafts

@@ -14,6 +14,7 @@ import { db } from '../../../lib/firebase';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useGoogleMaps } from '../../../providers/GoogleMapsProvider';
 import { SlotService } from '../../../services/slot.service';
+import { ApiClient } from '../../../lib/api-client';
 import type { SlotWithAvailability } from '../../../types/models';
 
 export function ParkingDetails() {
@@ -25,11 +26,12 @@ export function ParkingDetails() {
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [slots, setSlots] = useState<SlotWithAvailability[]>([]);
   const [availableFloors, setAvailableFloors] = useState<string[]>([]);
+  const [availableSlotsCount, setAvailableSlotsCount] = useState<number | null>(null);
 
   const { isLoaded } = useGoogleMaps();
 
   useEffect(() => {
-    if (isDigitalTwinOpen && id) {
+    if (id) {
       const fetchSlots = async () => {
         try {
           const start = new Date();
@@ -40,6 +42,9 @@ export function ParkingDetails() {
             end_time: end.toISOString()
           });
           setSlots(fetchedSlots);
+          
+          const availableCount = fetchedSlots.filter(s => s.isBookable && s.status !== 'MAINTENANCE').length;
+          setAvailableSlotsCount(availableCount);
           
           const floors = Array.from(new Set(fetchedSlots.map(s => s.floorName).filter(Boolean)));
           setAvailableFloors(floors);
@@ -52,7 +57,7 @@ export function ParkingDetails() {
       };
       fetchSlots();
     }
-  }, [isDigitalTwinOpen, id]);
+  }, [id]);
 
   const [facility, setFacility] = useState<any>(null);
   const [userLocation, setUserLocation] = useState<google.maps.LatLngLiteral | null>(null);
@@ -65,6 +70,21 @@ export function ParkingDetails() {
 
   useEffect(() => {
     const fetchFacility = async () => {
+      try {
+        const fac = await ApiClient.get(`/facilities/${id}`);
+        if (fac) {
+          setFacility({
+            ...fac,
+            coordinates: fac.coordinates || { lat: Number(fac.latitude) || 21.1458, lng: Number(fac.longitude) || 79.0882 },
+            capacity: fac.capacity || fac.totalCapacity || 50,
+            slots: fac.slots !== undefined ? fac.slots : (fac.capacity || 50)
+          });
+          return;
+        }
+      } catch (err) {
+        console.warn('Backend fetch failed, falling back to Firebase/Local');
+      }
+
       try {
         const dbRef = ref(db);
         const snapshot = await get(child(dbRef, `facilities/${id}`));
@@ -291,10 +311,10 @@ export function ParkingDetails() {
 
           <RevealTransition delay={0.1}>
           <div className="bg-gray-50 rounded-xl p-5 border border-gray-100">
-            <h3 className="font-bold text-gray-900 mb-1">{facility?.slots || 9} / {facility?.capacity || 50} Slots Available</h3>
+            <h3 className="font-bold text-gray-900 mb-1">{availableSlotsCount !== null ? availableSlotsCount : (facility?.slots || 9)} / {facility?.capacity || 50} Slots Available</h3>
             <p className="text-xs text-gray-500 mb-4">Live Occupancy</p>
             <div className="h-2.5 w-full bg-gray-200 rounded-full overflow-hidden">
-              <div className="h-full bg-black rounded-full transition-all duration-500" style={{ width: `${Math.max(0, 100 - ((facility?.slots || 9) / (facility?.capacity || 50) * 100))}%` }}></div>
+              <div className="h-full bg-black rounded-full transition-all duration-500" style={{ width: `${Math.max(0, 100 - ((availableSlotsCount !== null ? availableSlotsCount : (facility?.slots || 9)) / (facility?.capacity || 50) * 100))}%` }}></div>
             </div>
           </div>
           </RevealTransition>
@@ -307,7 +327,7 @@ export function ParkingDetails() {
                 <p className="text-xs text-gray-400">Inclusive of all taxes</p>
               </div>
               <div className="text-right">
-                <span className="text-3xl font-bold text-gray-900">₹30</span><span className="text-gray-500 font-medium"> /hr</span>
+                <span className="text-3xl font-bold text-gray-900">₹{facility?.base_price_per_hour || facility?.basePricePerHour || 30}</span><span className="text-gray-500 font-medium"> /hr</span>
               </div>
             </div>
             
@@ -483,22 +503,22 @@ export function ParkingDetails() {
                   {/* SVG Donut Chart Mockup */}
                   <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
                     <circle cx="50" cy="50" r="40" fill="none" stroke="#f3f4f6" strokeWidth="12" />
-                    <circle cx="50" cy="50" r="40" fill="none" stroke="#10B981" strokeWidth="12" strokeDasharray="251.2" strokeDashoffset={`${251.2 * (1 - (facility?.slots || 9)/(facility?.capacity || 50))}`} strokeLinecap="round" />
-                    <circle cx="50" cy="50" r="40" fill="none" stroke="#111827" strokeWidth="12" strokeDasharray="251.2" strokeDashoffset={`${251.2 * ((facility?.slots || 9)/(facility?.capacity || 50))}`} strokeLinecap="round" />
+                    <circle cx="50" cy="50" r="40" fill="none" stroke="#10B981" strokeWidth="12" strokeDasharray="251.2" strokeDashoffset={`${251.2 * (1 - ((availableSlotsCount !== null ? availableSlotsCount : (facility?.slots || 9))/(facility?.capacity || 50)))}`} strokeLinecap="round" />
+                    <circle cx="50" cy="50" r="40" fill="none" stroke="#111827" strokeWidth="12" strokeDasharray="251.2" strokeDashoffset={`${251.2 * (((availableSlotsCount !== null ? availableSlotsCount : (facility?.slots || 9))/(facility?.capacity || 50)))}`} strokeLinecap="round" />
                   </svg>
                   <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="font-bold text-2xl text-gray-900 leading-none">{Math.round(((facility?.slots || 9)/(facility?.capacity || 50))*100)}%</span>
+                    <span className="font-bold text-2xl text-gray-900 leading-none">{Math.round((((availableSlotsCount !== null ? availableSlotsCount : (facility?.slots || 9)))/(facility?.capacity || 50))*100)}%</span>
                     <span className="text-[10px] text-gray-500 font-medium">Available</span>
                   </div>
                 </div>
                 <div className="flex-1 space-y-3">
                   <div className="flex items-center justify-between text-sm">
                     <div className="flex items-center gap-2 text-gray-600 font-medium"><div className="w-2.5 h-2.5 rounded-full bg-emerald-500"></div> Available</div>
-                    <span className="font-bold text-gray-900">{facility?.slots || 9}</span>
+                    <span className="font-bold text-gray-900">{availableSlotsCount !== null ? availableSlotsCount : (facility?.slots || 9)}</span>
                   </div>
                   <div className="flex items-center justify-between text-sm">
                     <div className="flex items-center gap-2 text-gray-600 font-medium"><div className="w-2.5 h-2.5 rounded-full bg-gray-900"></div> Occupied</div>
-                    <span className="font-bold text-gray-900">{(facility?.capacity || 50) - (facility?.slots || 9)}</span>
+                    <span className="font-bold text-gray-900">{(facility?.capacity || 50) - (availableSlotsCount !== null ? availableSlotsCount : (facility?.slots || 9))}</span>
                   </div>
                 </div>
               </div>
