@@ -184,6 +184,69 @@ export const useAuthStore = create<AuthStore>((set) => ({
   },
 }));
 
+/**
+ * Proactive token sync on app startup.
+ * Detects if stored token is a Firebase ID token (wrong type) or if
+ * Firebase has an active session but we have no token, and exchanges
+ * for a proper ParkEase JWT.
+ */
+(async () => {
+  try {
+    const { auth } = await import('../lib/firebase');
+    // Wait for Firebase auth to initialize
+    const { onAuthStateChanged } = await import('firebase/auth');
+    
+    onAuthStateChanged(auth, async (firebaseUser) => {
+      if (!firebaseUser) return; // Not logged in
+
+      const currentToken = sessionStorage.getItem('parkease-token');
+      
+      // Check if the current token looks like a Firebase ID token (they are much longer — typically 900+ chars)
+      // ParkEase JWTs are shorter (~300-500 chars)
+      const isLikelyFirebaseToken = currentToken && currentToken.length > 700;
+      const hasNoToken = !currentToken;
+
+      if (!isLikelyFirebaseToken && !hasNoToken) return; // Token looks fine
+
+      console.info('[AuthStore] Detected stale/missing ParkEase JWT. Attempting background refresh...');
+
+      try {
+        const freshIdToken = await firebaseUser.getIdToken(true);
+        const storedUser = JSON.parse(sessionStorage.getItem('parkease-user') || '{}');
+        
+        const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
+        const res = await fetch(`${API_BASE}/auth/firebase-login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id_token: freshIdToken,
+            role: storedUser.role || 'CUSTOMER',
+            tenant_id: storedUser.tenantId,
+          }),
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          if (data.access_token) {
+            sessionStorage.setItem('parkease-token', data.access_token);
+            useAuthStore.getState().login(data.access_token, {
+              ...storedUser,
+              ...(data.user || {}),
+            });
+            console.info('[AuthStore] Background token refresh succeeded');
+          }
+        } else {
+          console.warn('[AuthStore] Background token refresh failed:', res.status);
+        }
+      } catch (err) {
+        console.warn('[AuthStore] Background token refresh error:', err);
+      }
+    }, { onlyOnce: true } as any);
+  } catch (e) {
+    // Silently ignore — this is a best-effort background sync
+  }
+})();
+
 import type { Tenant } from '../types/models';
 
 interface TenantStore {

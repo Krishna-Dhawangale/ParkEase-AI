@@ -281,11 +281,9 @@ export function Checkout() {
       });
       setCreatedBooking(booking);
       setStep(2);
-      // Auto-trigger payment
-      setTimeout(() => {
-        const payBtn = document.getElementById('razorpay-trigger-btn');
-        if (payBtn) payBtn.click();
-      }, 500);
+
+      // Directly open Razorpay checkout with newly created booking
+      await handleConfirmPayment(booking);
     } catch (err: any) {
       setBookingError(err.message || 'Failed to create booking');
     } finally {
@@ -294,8 +292,9 @@ export function Checkout() {
   };
 
   // --- Step 2 → 3: Confirm Payment ---
-  const handleConfirmPayment = async () => {
-    if (!createdBooking) return;
+  const handleConfirmPayment = async (targetBooking?: Booking) => {
+    const bookingToPay = targetBooking || createdBooking;
+    if (!bookingToPay) return;
 
     setBookingLoading(true);
     setBookingError(null);
@@ -303,7 +302,12 @@ export function Checkout() {
 
     try {
       // 1. Get Order from Backend
-      const order = await PaymentService.createOrder(createdBooking.id);
+      const order = await PaymentService.createOrder(bookingToPay.id);
+
+      // Check if Razorpay script is loaded
+      if (typeof (window as any).Razorpay === 'undefined') {
+        throw new Error('Razorpay SDK is still loading. Please click Open Payment Window.');
+      }
 
       // 2. Configure Razorpay
       const options = {
@@ -323,7 +327,7 @@ export function Checkout() {
             });
             
             // 4. Fetch the confirmed booking to get the QR code + OTP
-            const confirmed = await BookingService.getBooking(createdBooking.id);
+            const confirmed = await BookingService.getBooking(bookingToPay.id);
             setConfirmedBooking(confirmed);
             setPaymentResult('success');
             setStep(3);
@@ -338,9 +342,7 @@ export function Checkout() {
         modal: {
           ondismiss: function () {
             setBookingLoading(false);
-            setBookingError('Payment was cancelled by the user');
-            setPaymentResult('failed');
-            setStep(3);
+            setBookingError('Payment window closed. You can click Open Payment Window to complete payment.');
           }
         },
         theme: {
@@ -361,8 +363,6 @@ export function Checkout() {
     } catch (err: any) {
       setBookingLoading(false);
       setBookingError(err.message || 'Payment initiation failed');
-      setPaymentResult('failed');
-      setStep(3);
     }
   };
 
@@ -706,7 +706,7 @@ export function Checkout() {
               id="razorpay-trigger-btn"
               variant="primary" 
               className="h-12 px-8 text-base shadow-sm"
-              onClick={handleConfirmPayment}
+              onClick={() => handleConfirmPayment()}
               disabled={bookingLoading}
             >
               {bookingLoading ? (

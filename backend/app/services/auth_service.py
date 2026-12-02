@@ -11,9 +11,14 @@ class AuthService:
         self.user_repo = UserRepository(db)
 
     async def authenticate_firebase_token(self, id_token: str, default_role: str = "CUSTOMER", tenant_id: str = None) -> Dict[str, Any]:
+        import logging
+        logger = logging.getLogger(__name__)
+        
         # Step 1: Verify token via Firebase Admin or fallback
+        logger.info(f"authenticate_firebase_token called (token length={len(id_token) if id_token else 0}, role={default_role})")
         decoded = await verify_firebase_id_token_async(id_token)
         if not decoded:
+            logger.error("Token verification returned None — all verification methods failed")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid or expired Firebase ID token",
