@@ -157,6 +157,24 @@ export function CustomerDigitalTwin({
 
     const sockets: WebSocket[] = [];
     const wsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8000';
+    let pendingOverrides: Record<string, { status: string; isBookable: boolean }> = {};
+    let wsFlushRafId = 0;
+
+    const flushPendingOverrides = () => {
+      wsFlushRafId = 0;
+      const batch = pendingOverrides;
+      pendingOverrides = {};
+      if (!mounted || Object.keys(batch).length === 0) return;
+      setLiveSlotOverrides((prev) => ({ ...prev, ...batch }));
+    };
+
+    const queueSlotOverride = (slotId: string, override: { status: string; isBookable: boolean }) => {
+      pendingOverrides[slotId] = override;
+      if (!wsFlushRafId) {
+        wsFlushRafId = requestAnimationFrame(flushPendingOverrides);
+      }
+    };
+
     const onWsMessage = (event: MessageEvent) => {
       try {
         const data = JSON.parse(event.data);
@@ -169,13 +187,10 @@ export function CustomerDigitalTwin({
         ) {
           fetchProject();
         } else if (data.type === 'DIGITAL_TWIN_UPDATE' && data.slot_id) {
-          setLiveSlotOverrides((prev) => ({
-            ...prev,
-            [data.slot_id]: {
-              status: data.occupancy_detected ? 'OCCUPIED' : 'AVAILABLE',
-              isBookable: !data.occupancy_detected,
-            },
-          }));
+          queueSlotOverride(data.slot_id, {
+            status: data.occupancy_detected ? 'OCCUPIED' : 'AVAILABLE',
+            isBookable: !data.occupancy_detected,
+          });
         } else if (
           data.type === 'BOOKING_REALLOCATED' &&
           (!targetFac || targetFac === facilityId) &&
@@ -234,6 +249,7 @@ export function CustomerDigitalTwin({
 
     return () => {
       mounted = false;
+      if (wsFlushRafId) cancelAnimationFrame(wsFlushRafId);
       window.removeEventListener(DIGITAL_TWIN_SYNC_EVENT, handleLocalSync);
       sockets.forEach((s) => s.close());
     };

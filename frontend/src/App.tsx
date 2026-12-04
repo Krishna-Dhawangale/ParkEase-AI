@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { MotionConfig } from 'framer-motion';
 import { LenisProvider } from './components/motion/LenisProvider';
 import { CustomerLayout } from './components/layout/CustomerLayout';
 import { LandingPage } from './pages/Landing/LandingPage';
@@ -36,6 +37,7 @@ import { GoogleMapsProvider } from './providers/GoogleMapsProvider';
 
 function App() {
   return (
+    <MotionConfig reducedMotion="user">
     <GoogleMapsProvider>
       <BrowserRouter>
       <LenisProvider>
@@ -89,6 +91,7 @@ function App() {
       </LenisProvider>
       </BrowserRouter>
     </GoogleMapsProvider>
+    </MotionConfig>
   );
 }
 

@@ -386,6 +386,9 @@ export const DigitalTwin3DViewer: React.FC<DigitalTwin3DViewerProps> = ({
     let rafId = 0;
     let animTime = 0;
     let lastPct = -1;
+    const reduceMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const chaseCamTargetPos = new THREE.Vector3();
+    const chaseLookTarget = new THREE.Vector3();
 
     const animate = () => {
       rafId = requestAnimationFrame(animate);
@@ -450,33 +453,37 @@ export const DigitalTwin3DViewer: React.FC<DigitalTwin3DViewerProps> = ({
         }
       }
 
-      if (refs.routeTexture) {
+      if (refs.routeTexture && !reduceMotionQuery.matches) {
         refs.routeTexture.offset.x -= 0.035;
       }
 
       if (refs.routeCurve && refs.guideOrbs.length === 3) {
-        const baseT = (animTime * 0.28) % 1;
+        const baseT = reduceMotionQuery.matches ? 0 : (animTime * 0.28) % 1;
         refs.guideOrbs[0].position.copy(refs.routeCurve.getPointAt(baseT));
         refs.guideOrbs[1].position.copy(refs.routeCurve.getPointAt((baseT + 0.33) % 1));
         refs.guideOrbs[2].position.copy(refs.routeCurve.getPointAt((baseT + 0.66) % 1));
       }
 
-      refs.rampRoot.traverse((obj) => {
-        if (obj.name === 'rampChevron') {
-          const mesh = obj as THREE.Mesh;
-          const mat = mesh.material as THREE.MeshBasicMaterial;
-          const wave = (Math.sin(animTime * 5.2 - (mesh.userData.chevIdx || 0) * 0.7) + 1) * 0.5;
-          mat.color.setHex(wave > 0.6 ? 0xe0f2fe : 0x38bdf8);
-        }
-      });
+      if (!reduceMotionQuery.matches) {
+        refs.rampRoot.traverse((obj) => {
+          if (obj.name === 'rampChevron') {
+            const mesh = obj as THREE.Mesh;
+            const mat = mesh.material as THREE.MeshBasicMaterial;
+            const wave = (Math.sin(animTime * 5.2 - (mesh.userData.chevIdx || 0) * 0.7) + 1) * 0.5;
+            mat.color.setHex(wave > 0.6 ? 0xe0f2fe : 0x38bdf8);
+          }
+        });
+      }
 
       if (propsRef.current.chaseCam) {
         const p = refs.heroMesh.position;
-        camera.position.lerp(new THREE.Vector3(p.x - 8, p.y + 6, p.z + 8), 0.08);
-        camState.lookAt.lerp(new THREE.Vector3(p.x, p.y + 0.5, p.z), 0.1);
+        chaseCamTargetPos.set(p.x - 8, p.y + 6, p.z + 8);
+        chaseLookTarget.set(p.x, p.y + 0.5, p.z);
+        camera.position.lerp(chaseCamTargetPos, 0.08);
+        camState.lookAt.lerp(chaseLookTarget, 0.1);
         camera.lookAt(camState.lookAt);
       } else {
-        if (propsRef.current.autoOrbit && !camState.dragging) camState.targetTheta += 0.004;
+        if (propsRef.current.autoOrbit && !camState.dragging && !reduceMotionQuery.matches) camState.targetTheta += 0.004;
         camState.theta += (camState.targetTheta - camState.theta) * 0.09;
         camState.phi += (camState.targetPhi - camState.phi) * 0.09;
         camState.radius += (camState.targetRadius - camState.radius) * 0.09;
@@ -502,6 +509,19 @@ export const DigitalTwin3DViewer: React.FC<DigitalTwin3DViewerProps> = ({
       wrap.removeEventListener('wheel', onWheel, { capture: true } as EventListenerOptions);
       canvas.removeEventListener('wheel', onWheel);
       if (sceneRefs.current?.routeTexture) sceneRefs.current.routeTexture.dispose();
+      scene.traverse((obj) => {
+        const renderable = obj as THREE.Mesh;
+        renderable.geometry?.dispose?.();
+        const mats = Array.isArray(renderable.material)
+          ? renderable.material
+          : renderable.material
+            ? [renderable.material]
+            : [];
+        mats.forEach((m) => {
+          (m as THREE.MeshBasicMaterial).map?.dispose?.();
+          m.dispose?.();
+        });
+      });
       renderer.dispose();
       sceneRefs.current = null;
     };
@@ -555,10 +575,30 @@ export const DigitalTwin3DViewer: React.FC<DigitalTwin3DViewerProps> = ({
     const refs = sceneRefs.current;
     if (!refs) return;
 
-    while (refs.worldRoot.children.length) refs.worldRoot.remove(refs.worldRoot.children[0]);
-    while (refs.envGroup.children.length) refs.envGroup.remove(refs.envGroup.children[0]);
-    while (refs.rampRoot.children.length) refs.rampRoot.remove(refs.rampRoot.children[0]);
-    while (refs.routeGroup.children.length) refs.routeGroup.remove(refs.routeGroup.children[0]);
+    const clearAndDisposeGroup = (grp: THREE.Group) => {
+      while (grp.children.length) {
+        const child = grp.children[0];
+        child.traverse((obj) => {
+          const renderable = obj as THREE.Mesh;
+          renderable.geometry?.dispose?.();
+          const mats = Array.isArray(renderable.material)
+            ? renderable.material
+            : renderable.material
+              ? [renderable.material]
+              : [];
+          mats.forEach((m) => {
+            (m as THREE.MeshBasicMaterial).map?.dispose?.();
+            m.dispose?.();
+          });
+        });
+        grp.remove(child);
+      }
+    };
+
+    clearAndDisposeGroup(refs.worldRoot);
+    clearAndDisposeGroup(refs.envGroup);
+    clearAndDisposeGroup(refs.rampRoot);
+    clearAndDisposeGroup(refs.routeGroup);
     if (refs.routeTexture) {
       refs.routeTexture.dispose();
       refs.routeTexture = null;

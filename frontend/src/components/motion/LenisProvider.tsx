@@ -13,13 +13,16 @@ export function LenisProvider({ children }: LenisProviderProps) {
 
   // We disable Lenis entirely on digital twin canvas since it handles its own 3D scene controls
   useEffect(() => {
-    const disablePaths = ['/digital-twin'];
-    const shouldDisable = disablePaths.some(path => location.pathname.startsWith(path));
-    
-    // Also respect user accessibility preferences
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    
-    setIsEnabled(!shouldDisable && !prefersReducedMotion);
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const updateEnabled = () => {
+      const isDigitalTwinRoute = location.pathname.includes('digital-twin');
+      setIsEnabled(!isDigitalTwinRoute && !mediaQuery.matches);
+    };
+    updateEnabled();
+    mediaQuery.addEventListener?.('change', updateEnabled);
+    return () => {
+      mediaQuery.removeEventListener?.('change', updateEnabled);
+    };
   }, [location.pathname]);
 
   useEffect(() => {
@@ -42,15 +45,19 @@ export function LenisProvider({ children }: LenisProviderProps) {
     });
 
     lenisRef.current = lenis;
+    let disposed = false;
+    let rafId = 0;
 
     function raf(time: number) {
+      if (disposed) return;
       lenis.raf(time);
-      requestAnimationFrame(raf);
+      rafId = requestAnimationFrame(raf);
     }
 
-    const rafId = requestAnimationFrame(raf);
+    rafId = requestAnimationFrame(raf);
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(rafId);
       lenis.destroy();
       lenisRef.current = null;
