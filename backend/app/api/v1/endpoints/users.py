@@ -3,13 +3,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List
 from app.core.database import get_db
 from app.repositories.user_repository import UserRepository
-from app.schemas.user import UserResponse, ClientAdminCreateRequest
+from app.schemas.user import UserResponse, ClientAdminCreateRequest, UserMeUpdateRequest, UserAdminUpdateRequest
 from app.api.deps import get_current_user_id, require_role
 
 router = APIRouter()
 
 @router.get("/", response_model=List[UserResponse])
-async def get_users(db: AsyncSession = Depends(get_db)):
+async def get_users(
+    current_user = Depends(require_role("SUPER_ADMIN")),
+    db: AsyncSession = Depends(get_db),
+):
     repo = UserRepository(db)
     return await repo.get_all_users()
 
@@ -26,7 +29,7 @@ async def get_me(
 
 @router.patch("/me", response_model=UserResponse)
 async def update_me(
-    data: dict,
+    payload: UserMeUpdateRequest,
     uid: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db)
 ):
@@ -34,30 +37,51 @@ async def update_me(
     user = await repo.get_by_id(uid)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    
-    # Allow updating profile fields
-    allowed_fields = ["first_name", "last_name", "phone", "city", "profile_image"]
-    for field in allowed_fields:
+
+    data = payload.model_dump(exclude_unset=True)
+    if "first_name" in data or "firstName" in data:
+        val = data.get("first_name") if "first_name" in data else data.get("firstName")
+        if val is not None:
+            user.first_name = str(val).strip()
+    if "last_name" in data or "lastName" in data:
+        val = data.get("last_name") if "last_name" in data else data.get("lastName")
+        if val is not None:
+            user.last_name = str(val).strip()
+    if "profile_image" in data or "profileImage" in data:
+        img_val = data.get("profile_image") if "profile_image" in data else data.get("profileImage")
+        if isinstance(img_val, str) and img_val.strip():
+            trimmed = img_val.strip()
+            if not (trimmed.startswith("https://") or trimmed.startswith("http://") or trimmed.startswith("/")):
+                raise HTTPException(status_code=422, detail="Invalid profile image URL scheme")
+            user.profile_image = trimmed
+        else:
+            user.profile_image = None
+    for field in ["phone", "city"]:
         if field in data:
             setattr(user, field, data[field])
-            
+
     await db.commit()
     await db.refresh(user)
     return user
 
 @router.patch("/{user_id}", response_model=UserResponse)
-async def update_user(user_id: str, data: dict, db: AsyncSession = Depends(get_db)):
+async def update_user(
+    user_id: str,
+    payload: UserAdminUpdateRequest,
+    current_user = Depends(require_role("SUPER_ADMIN")),
+    db: AsyncSession = Depends(get_db),
+):
     repo = UserRepository(db)
     user = await repo.get_by_id(user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     
-    # We only allow updating role, tenant_id, and account_status for simplicity
-    if "role" in data:
+    data = payload.model_dump(exclude_unset=True)
+    if "role" in data and data["role"] is not None:
         user.role = data["role"]
     if "tenant_id" in data:
         user.tenant_id = data["tenant_id"]
-    if "account_status" in data:
+    if "account_status" in data and data["account_status"] is not None:
         user.account_status = data["account_status"]
     
     await db.commit()

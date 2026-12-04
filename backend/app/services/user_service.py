@@ -33,8 +33,7 @@ class UserService:
                 data = response.json()
                 
                 if response.status_code != 200:
-                    error_msg = data.get("error", {}).get("message", "Failed to create user in Firebase")
-                    raise HTTPException(status_code=response.status_code, detail=error_msg)
+                    raise HTTPException(status_code=400, detail="Failed to provision authentication account")
                     
                 firebase_uid = data.get("localId")
             

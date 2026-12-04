@@ -21,9 +21,10 @@ class FacilityRepository:
         return result.scalars().first()
 
     async def get_nearby_facilities(self, lat: float, lng: float, radius_km: float = 5.0) -> List[Facility]:
-        # Bounding box calculation for initial SQL filter (fast)
+        # Bounding box calculation for initial SQL filter (guard cosine near poles)
         lat_diff = radius_km / 111.0
-        lng_diff = radius_km / (111.0 * math.cos(math.radians(lat)))
+        cos_lat = max(0.05, abs(math.cos(math.radians(lat))))
+        lng_diff = min(180.0, radius_km / (111.0 * cos_lat))
 
         stmt = select(Facility).where(
             Facility.status == 'LIVE',

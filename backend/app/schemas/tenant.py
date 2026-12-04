@@ -1,23 +1,27 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from typing import Optional, Any, Dict
 from datetime import datetime
 
+
 class TenantBase(BaseModel):
-    name: str
-    slug: str
-    status: str = "ACTIVE"
-    plan: str = "BASIC"
-    type: Optional[str] = None
-    contact_person: Optional[str] = None
-    contact_email: str
-    contact_phone: str
+    name: str = Field(..., min_length=1, max_length=150)
+    slug: str = Field(..., min_length=1, max_length=120)
+    status: str = Field(default="ACTIVE", max_length=32)
+    plan: str = Field(default="BASIC", max_length=32)
+    type: Optional[str] = Field(default=None, max_length=64)
+    contact_person: Optional[str] = Field(default=None, max_length=120)
+    contact_email: EmailStr
+    contact_phone: str = Field(..., min_length=5, max_length=32)
     address_json: Optional[Dict[str, Any]] = None
-    gst_number: Optional[str] = None
-    website: Optional[str] = None
+    gst_number: Optional[str] = Field(default=None, max_length=32)
+    website: Optional[str] = Field(default=None, max_length=255)
     is_onboarded: bool = False
 
+
 class TenantCreate(TenantBase):
-    id: str
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(..., min_length=1, max_length=128)
 
 class TenantResponse(TenantBase):
     id: str

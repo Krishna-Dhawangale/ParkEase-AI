@@ -6,13 +6,16 @@ from app.repositories.tenant_repository import TenantRepository
 from app.schemas.tenant import TenantResponse, TenantCreate
 from app.models.tenant import Tenant
 from app.models.user import User
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_role, STAFF_ROLES
 from app.repositories.user_repository import UserRepository
 
 router = APIRouter()
 
 @router.get("/", response_model=List[TenantResponse])
-async def get_tenants(db: AsyncSession = Depends(get_db)):
+async def get_tenants(
+    current_user: User = Depends(require_role("SUPER_ADMIN")),
+    db: AsyncSession = Depends(get_db),
+):
     repo = TenantRepository(db)
     return await repo.get_all_tenants()
 
@@ -21,6 +24,8 @@ async def get_tenant_customers(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
+    if str(current_user.role) not in STAFF_ROLES:
+        raise HTTPException(status_code=403, detail="Staff role required")
     if not current_user.tenant_id:
         raise HTTPException(status_code=403, detail="User is not associated with a tenant")
         
@@ -46,7 +51,13 @@ async def get_tenant_customers(
     return {"data": result, "message": "Customers retrieved successfully"}
 
 @router.get("/{tenant_id}", response_model=TenantResponse)
-async def get_tenant(tenant_id: str, db: AsyncSession = Depends(get_db)):
+async def get_tenant(
+    tenant_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if str(current_user.role) != "SUPER_ADMIN" and str(current_user.tenant_id or "") != str(tenant_id):
+        raise HTTPException(status_code=403, detail="Not authorized for this organization")
     repo = TenantRepository(db)
     tenant = await repo.get_by_id(tenant_id)
     if not tenant:
@@ -54,7 +65,11 @@ async def get_tenant(tenant_id: str, db: AsyncSession = Depends(get_db)):
     return tenant
 
 @router.post("/", response_model=TenantResponse)
-async def create_tenant(tenant_in: TenantCreate, db: AsyncSession = Depends(get_db)):
+async def create_tenant(
+    tenant_in: TenantCreate,
+    current_user: User = Depends(require_role("SUPER_ADMIN")),
+    db: AsyncSession = Depends(get_db),
+):
     repo = TenantRepository(db)
     existing = await repo.get_by_id(tenant_in.id)
     if existing:
@@ -66,7 +81,11 @@ async def create_tenant(tenant_in: TenantCreate, db: AsyncSession = Depends(get_
     return created
 
 @router.delete("/{tenant_id}")
-async def delete_tenant(tenant_id: str, db: AsyncSession = Depends(get_db)):
+async def delete_tenant(
+    tenant_id: str,
+    current_user: User = Depends(require_role("SUPER_ADMIN")),
+    db: AsyncSession = Depends(get_db),
+):
     repo = TenantRepository(db)
     success = await repo.delete_tenant(tenant_id)
     if not success:
