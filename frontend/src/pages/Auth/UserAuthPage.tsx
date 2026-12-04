@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../store';
 import { AuthService } from '../../services/auth.service';
+import { validatePasswordStrength } from '../../lib/security';
 import { Car, Mail, Lock, User, ArrowRight, Loader2, CheckCircle2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -35,6 +36,10 @@ export const UserAuthPage: React.FC = () => {
         login(response.token, response.user);
         navigate('/customer');
       } else if (mode === 'register') {
+        const pwErr = validatePasswordStrength(password);
+        if (pwErr) {
+          throw new Error(pwErr);
+        }
         const response = await AuthService.register({
           email,
           password,

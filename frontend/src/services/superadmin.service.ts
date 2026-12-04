@@ -160,16 +160,6 @@ export const SuperAdminService = {
     };
 
     mockUsers.push(newUser);
-    
-    // In a real system, we'd store the hash of tempPassword in the DB.
-    // For our mock, we will intercept login in auth.service to allow 'password123' OR this tempPassword
-    // Actually, to make it completely correct without modifying auth.service deeply, 
-    // we can add a mockPasswords map in api.mock.ts, but let's just let auth.service accept anything if requiresPasswordChange is true, OR we store it temporarily.
-    // We will just store it in localStorage for the mock backend to verify.
-    const mockPasswords = JSON.parse(localStorage.getItem('mockPasswords') || '{}');
-    mockPasswords[newUser.email] = tempPassword;
-    localStorage.setItem('mockPasswords', JSON.stringify(mockPasswords));
-
     return { user: newUser, temporaryPassword: tempPassword };
   },
 
@@ -181,11 +171,6 @@ export const SuperAdminService = {
 
     const tempPassword = generateSecureTempPassword();
     user.requiresPasswordChange = true;
-    
-    const mockPasswords = JSON.parse(localStorage.getItem('mockPasswords') || '{}');
-    mockPasswords[user.email] = tempPassword;
-    localStorage.setItem('mockPasswords', JSON.stringify(mockPasswords));
-
     return tempPassword;
   },
 
@@ -198,16 +183,17 @@ export const SuperAdminService = {
 };
 
 function generateSecureTempPassword(): string {
-  const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()_+";
-  let pass = "";
-  // Ensure at least one of each required type
-  pass += "A"; // upper
-  pass += "a"; // lower
-  pass += "1"; // number
-  pass += "!"; // special
-  
-  for (let i = 0; i < 8; i++) {
-    pass += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return pass;
+  const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const lower = 'abcdefghijklmnopqrstuvwxyz';
+  const digits = '0123456789';
+  const special = '!@#$%^&*';
+  const all = upper + lower + digits + special;
+  const pick = (cs: string) => {
+    const b = new Uint32Array(1);
+    crypto.getRandomValues(b);
+    return cs[b[0] % cs.length];
+  };
+  const chars = [pick(upper), pick(lower), pick(digits), pick(special)];
+  for (let i = 0; i < 8; i++) chars.push(pick(all));
+  return chars.join('');
 }

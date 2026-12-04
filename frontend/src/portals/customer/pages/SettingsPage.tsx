@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore } from '../../../store';
+import { AuthService } from '../../../services/auth.service';
+import { validatePasswordStrength } from '../../../lib/security';
 
 export function SettingsPage() {
   const navigate = useNavigate();
@@ -49,12 +51,22 @@ export function SettingsPage() {
     showToast('Profile information updated successfully!');
   };
 
-  const handleChangePasswordSubmit = (e: React.FormEvent) => {
+  const handleChangePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setActiveModal(null);
-    setCurrentPassword('');
-    setNewPassword('');
-    showToast('Password changed successfully!');
+    const strengthErr = validatePasswordStrength(newPassword);
+    if (strengthErr) {
+      showToast(strengthErr);
+      return;
+    }
+    try {
+      await AuthService.changePassword(user?.id || '', currentPassword, newPassword);
+      setActiveModal(null);
+      setCurrentPassword('');
+      setNewPassword('');
+      showToast('Password changed successfully!');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to change password');
+    }
   };
 
   return (

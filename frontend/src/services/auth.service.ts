@@ -29,11 +29,7 @@ const getOrCreateUserProfile = async (user: FirebaseUser, defaultRole: Role = 'C
     const requiresPasswordChange = data.requiresPasswordChange === true 
       || user.photoURL === 'FORCE_RESET';
 
-    // Force super admin role for the known SA email, regardless of what's in DB
-    let role: Role = data.role || defaultRole;
-    if (user.email === 'admin.parkease.ai@gmail.com') {
-      role = 'SUPER_ADMIN';
-    }
+    const role: Role = data.role || defaultRole;
 
     return {
       id: user.uid,
@@ -58,11 +54,7 @@ const getOrCreateUserProfile = async (user: FirebaseUser, defaultRole: Role = 'C
     const firstName = nameParts[0] || 'User';
     const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : '';
     
-    // For local dev, hardcode the super admin just in case they haven't set it in firestore manually
-    let role = defaultRole;
-    if (user.email === 'admin.parkease.ai@gmail.com') {
-      role = 'SUPER_ADMIN';
-    }
+    const role = defaultRole;
 
     const newUserProfile: AuthUser = {
       id: user.uid,
@@ -75,7 +67,11 @@ const getOrCreateUserProfile = async (user: FirebaseUser, defaultRole: Role = 'C
       createdAt: user.metadata.creationTime || new Date().toISOString()
     };
 
-    await set(ref(db, `users/${user.uid}`), newUserProfile);
+    try {
+      await set(ref(db, `users/${user.uid}`), newUserProfile);
+    } catch (rtdbError) {
+      console.warn('[AuthService] RTDB profile write skipped (permissions/offline):', rtdbError);
+    }
     return newUserProfile;
   }
 };
@@ -90,14 +86,10 @@ const safeGetOrCreateUserProfile = async (user: FirebaseUser, defaultRole: Role 
     const nameParts = (user.displayName || '').split(' ');
     const firstName = nameParts[0] || 'User';
     const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : '';
-    let role = defaultRole;
-    if (user.email === 'admin.parkease.ai@gmail.com') {
-      role = 'SUPER_ADMIN';
-    }
     return {
       id: user.uid,
       email: user.email || '',
-      role: role,
+      role: defaultRole,
       firstName,
       lastName,
       isEmailVerified: user.emailVerified,
@@ -109,12 +101,11 @@ const safeGetOrCreateUserProfile = async (user: FirebaseUser, defaultRole: Role 
 
 const mapFirebaseError = (error: any, defaultMessage: string = 'Authentication failed'): string => {
   const code = error?.code;
-  const message = error?.message || 'No message';
   switch (code) {
     case 'auth/invalid-credential':
     case 'auth/user-not-found':
     case 'auth/wrong-password':
-      return `Invalid email or password. Detailed Error: ${code} - ${message}`;
+      return 'Invalid email or password.';
     case 'auth/email-already-in-use':
       return 'An account with this email already exists.';
     case 'auth/weak-password':
@@ -126,11 +117,10 @@ const mapFirebaseError = (error: any, defaultMessage: string = 'Authentication f
     case 'auth/popup-closed-by-user':
       return 'Sign-in popup was closed before completion.';
     case 'permission-denied':
-      return 'Database Error: Permissions denied. Please set Realtime Database rules to true.';
+      return 'Unable to complete request right now. Please try again.';
     default:
-      // If it's a DB error, it might not have 'auth/' prefix
       if (error?.message?.includes('Missing or insufficient permissions') || error?.message?.includes('Permission denied')) {
-        return 'Database Error: Permissions denied. Please set Realtime Database rules to true.';
+        return 'Unable to complete request right now. Please try again.';
       }
       return defaultMessage;
   }
@@ -150,25 +140,19 @@ export const AuthService = {
       const firebaseProfile = await safeGetOrCreateUserProfile(userCredential.user);
 
       // Attempt to sync with FastAPI backend & obtain custom ParkEase JWT
-      // If the backend is down, gracefully fall back to Firebase-only auth
-      let token: string;
-      let user: AuthUser;
-
-      try {
-        const backendRes = await ApiClient.post<any>('/auth/firebase-login', { 
-          id_token: firebaseIdToken,
-          role: firebaseProfile.role,
-          tenant_id: firebaseProfile.tenantId
-        });
-        user = backendRes.user as AuthUser;
-        // Ensure frontend enforces password change if Firebase RTDB has it set to true
-        user.requiresPasswordChange = user.requiresPasswordChange || firebaseProfile.requiresPasswordChange || (backendRes.user as any).requires_password_change;
-        token = backendRes.access_token;
-      } catch (backendError: any) {
-        // Backend is down or returned an error — fall back to Firebase RTDB profile
-        console.warn('[AuthService] Backend unavailable, using Firebase-only auth:', backendError.message);
-        user = firebaseProfile;
-        token = firebaseIdToken; // Use the Firebase ID token as our auth token
+      const backendRes = await ApiClient.post<any>('/auth/firebase-login', {
+        id_token: firebaseIdToken,
+        role: firebaseProfile.role,
+        tenant_id: firebaseProfile.tenantId,
+      });
+      const user = backendRes.user as AuthUser;
+      user.requiresPasswordChange = user.requiresPasswordChange || firebaseProfile.requiresPasswordChange || (backendRes.user as any).requires_password_change;
+      const token: string = backendRes.access_token;
+      if (!token) {
+        throw new Error('Authentication server did not issue a valid access token.');
+      }
+      if (backendRes.refresh_token) {
+        sessionStorage.setItem('parkease-refresh-token', backendRes.refresh_token);
       }
 
       return { token, user };
@@ -184,37 +168,52 @@ export const AuthService = {
     }
 
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, credentials.email, credentials.password);
+      let userCredential;
+      try {
+        userCredential = await createUserWithEmailAndPassword(auth, credentials.email, credentials.password);
+      } catch (createErr: any) {
+        if (createErr?.code === 'auth/email-already-in-use') {
+          try {
+            // Complete interrupted sign-up if password matches the Firebase account just created
+            userCredential = await signInWithEmailAndPassword(auth, credentials.email, credentials.password);
+          } catch {
+            throw createErr;
+          }
+        } else {
+          throw createErr;
+        }
+      }
       
       // Update the user's profile with their first and last name in Auth
       const displayName = `${credentials.firstName} ${credentials.lastName}`.trim();
       await firebaseUpdateProfile(userCredential.user, { displayName });
 
-      // Create their profile in Realtime DB
+      // Build profile (RTDB sync is optional; Postgres backend is authoritative)
       const firebaseProfile = await safeGetOrCreateUserProfile(userCredential.user, credentials.role);
-      
-      // Override the names in DB to ensure accuracy from registration form
       firebaseProfile.firstName = credentials.firstName;
       firebaseProfile.lastName = credentials.lastName;
-      await set(ref(db, `users/${firebaseProfile.uid || firebaseProfile.id}`), firebaseProfile);
-
-      const firebaseIdToken = await userCredential.user.getIdToken();
-      
-      // Attempt to sync with FastAPI backend — fall back to Firebase profile if backend is down
-      let token: string;
-      let user: AuthUser;
 
       try {
-        const backendRes = await ApiClient.post<any>('/auth/firebase-login', { 
-          id_token: firebaseIdToken,
-          role: credentials.role || 'CUSTOMER'
-        });
-        token = backendRes.access_token;
-        user = backendRes.user as AuthUser;
-      } catch (backendError: any) {
-        console.warn('[AuthService] Backend unavailable during register, using Firebase-only auth:', backendError.message);
-        user = firebaseProfile;
-        token = firebaseIdToken;
+        await set(ref(db, `users/${firebaseProfile.uid || firebaseProfile.id}`), firebaseProfile);
+      } catch (rtdbError) {
+        console.warn('[AuthService] RTDB write skipped during register (permissions likely denied):', rtdbError);
+      }
+
+      const firebaseIdToken = await userCredential.user.getIdToken(true);
+      
+      const backendRes = await ApiClient.post<any>('/auth/firebase-login', {
+        id_token: firebaseIdToken,
+        role: credentials.role || 'CUSTOMER',
+        first_name: credentials.firstName,
+        last_name: credentials.lastName,
+      });
+      const token: string = backendRes.access_token;
+      const user = backendRes.user as AuthUser;
+      if (!token) {
+        throw new Error('Authentication server did not issue a valid access token.');
+      }
+      if (backendRes.refresh_token) {
+        sessionStorage.setItem('parkease-refresh-token', backendRes.refresh_token);
       }
 
       return { token, user };
@@ -246,23 +245,18 @@ export const AuthService = {
       const firebaseProfile = await safeGetOrCreateUserProfile(userCredential.user);
       const firebaseIdToken = await userCredential.user.getIdToken();
 
-      // Attempt to sync with FastAPI backend — fall back to Firebase profile if backend is down
-      let token: string;
-      let user: AuthUser;
-
-      try {
-        const backendRes = await ApiClient.post<any>('/auth/firebase-login', { 
-          id_token: firebaseIdToken 
-        });
-        token = backendRes.access_token;
-        user = backendRes.user as AuthUser;
-        // Merge requiresPasswordChange from RTDB
-        user.requiresPasswordChange = user.requiresPasswordChange || firebaseProfile.requiresPasswordChange;
-      } catch (backendError: any) {
-        console.warn('[AuthService] Backend unavailable during Google login, using Firebase-only auth:', backendError.message);
-        user = firebaseProfile;
-        token = firebaseIdToken;
+      const backendRes = await ApiClient.post<any>('/auth/firebase-login', {
+        id_token: firebaseIdToken,
+      });
+      const token: string = backendRes.access_token;
+      const user = backendRes.user as AuthUser;
+      if (!token) {
+        throw new Error('Authentication server did not issue a valid access token.');
       }
+      if (backendRes.refresh_token) {
+        sessionStorage.setItem('parkease-refresh-token', backendRes.refresh_token);
+      }
+      user.requiresPasswordChange = user.requiresPasswordChange || firebaseProfile.requiresPasswordChange;
 
       return { token, user };
     } catch (error: any) {

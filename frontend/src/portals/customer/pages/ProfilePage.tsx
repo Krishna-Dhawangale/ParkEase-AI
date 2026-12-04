@@ -8,6 +8,8 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuthStore, useLocationStore } from '../../../store';
 import { UserService } from '../../../services/user.service';
+import { AuthService } from '../../../services/auth.service';
+import { validatePasswordStrength } from '../../../lib/security';
 
 export function ProfilePage() {
   const navigate = useNavigate();
@@ -27,6 +29,16 @@ export function ProfilePage() {
   const [location, setLocation] = useState(storeLoc?.name || user?.city || '');
 
   React.useEffect(() => {
+    if (user) {
+      const full = user.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : '';
+      if (full) setName(full);
+      if (user.email) setEmail(user.email);
+      if (user.phone) setPhone(user.phone);
+      if (user.city && !storeLoc?.name) setLocation(user.city);
+    }
+  }, [user?.firstName, user?.lastName, user?.email, user?.phone, user?.city, storeLoc?.name]);
+
+  React.useEffect(() => {
     if (storeLoc?.name) {
       setLocation(storeLoc.name);
     }
@@ -43,8 +55,8 @@ export function ProfilePage() {
   const handleEditProfileSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const parts = name.trim().split(' ');
-      const firstName = parts[0];
+      const parts = name.trim().split(/\s+/).filter(Boolean);
+      const firstName = parts[0] || '';
       const lastName = parts.slice(1).join(' ');
 
       const updatedUser = await UserService.updateProfile({
@@ -54,8 +66,27 @@ export function ProfilePage() {
         city: location,
       });
 
-      // Update local store
-      updateUser({ ...user, ...updatedUser } as any);
+      // Also sync Firebase Auth displayName cleanly if signed in
+      try {
+        await AuthService.updateProfile(user?.id || updatedUser.id, {
+          firstName,
+          lastName,
+          phone,
+          city: location,
+        });
+      } catch {
+        // Optional Firebase sync
+      }
+
+      // Update local store with explicit camelCase names
+      updateUser({
+        ...user,
+        ...updatedUser,
+        firstName: updatedUser.firstName || firstName,
+        lastName: updatedUser.lastName ?? lastName,
+        phone: updatedUser.phone ?? phone,
+        city: updatedUser.city ?? location,
+      } as any);
 
       setActiveModal(null);
       showToast('Profile updated successfully!');
@@ -64,12 +95,22 @@ export function ProfilePage() {
     }
   };
 
-  const handleChangePasswordSubmit = (e: React.FormEvent) => {
+  const handleChangePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setActiveModal(null);
-    setCurrentPassword('');
-    setNewPassword('');
-    showToast('Password changed successfully!');
+    const strengthErr = validatePasswordStrength(newPassword);
+    if (strengthErr) {
+      showToast(strengthErr);
+      return;
+    }
+    try {
+      await AuthService.changePassword(user?.id || '', currentPassword, newPassword);
+      setActiveModal(null);
+      setCurrentPassword('');
+      setNewPassword('');
+      showToast('Password changed successfully!');
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to change password');
+    }
   };
 
   // Get initials for avatar from actual user name

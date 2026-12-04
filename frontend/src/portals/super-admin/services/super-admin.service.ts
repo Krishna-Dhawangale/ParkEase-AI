@@ -38,6 +38,7 @@ import {
 } from './dashboard.mock';
 import { mockUsers, normalizeEmail, persistMockUsers } from '../../../services/api.mock';
 import { secondaryAuth, db } from '../../../lib/firebase';
+import { generateSecurePassword } from '../../../lib/security';
 import { createUserWithEmailAndPassword, updateProfile, signOut } from 'firebase/auth';
 import { ref, set, get, child, onValue, remove } from 'firebase/database';
 import { DigitalTwinService } from '../../../services/digital-twin.service';
@@ -89,6 +90,27 @@ const store = {
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const delay = (ms = 300) => new Promise<void>(r => setTimeout(r, ms));
 const now = () => new Date().toISOString();
+
+const toFloorCount = (floors: unknown): number => {
+  if (Array.isArray(floors)) return Math.max(1, floors.length);
+  const n = Number(floors);
+  return Number.isFinite(n) && n > 0 ? n : 1;
+};
+
+const toSlotCount = (slots: unknown, fallbackCapacity?: unknown, floors?: unknown): number => {
+  if (Array.isArray(slots)) return slots.length;
+  const n = Number(slots);
+  if (Number.isFinite(n) && n >= 0) return n;
+  const cap = Number(fallbackCapacity);
+  if (Number.isFinite(cap) && cap >= 0) return cap;
+  if (Array.isArray(floors)) {
+    return floors.reduce(
+      (sum, fl: any) => sum + (Array.isArray(fl?.slots) ? fl.slots.length : Number(fl?.capacity ?? 0) || 0),
+      0
+    );
+  }
+  return 0;
+};
 
 function persist<T>(key: string, map: Map<string, T>) {
   try {
@@ -478,9 +500,8 @@ export const SuperAdminService = {
     let temporaryPassword = '';
     
     try {
-      // Generate a secure temporary password
-      const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*";
-      temporaryPassword = "Aa1!" + Array.from({ length: 8 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+      // Generate a cryptographically random temporary password
+      temporaryPassword = generateSecurePassword(10);
 
       // Create user in Firebase Auth via the secondary app (doesn't log out the Super Admin)
       const { secondaryAuth, secondaryApp } = await import('../../../lib/firebase');
@@ -610,19 +631,13 @@ export const SuperAdminService = {
 
     // Cascade: remove client admins for this org
     const adminsToDelete = Array.from(store.clientAdmins.values()).filter(a => a.organizationId === id);
-    const mockPasswords: Record<string, string> = JSON.parse(localStorage.getItem('mockPasswords') || '{}');
-    
+
     for (const admin of adminsToDelete) {
-      // Remove from mockUsers auth store
       const idx = mockUsers.findIndex(u => u.id === admin.id || u.email === normalizeEmail(admin.email));
       if (idx !== -1) mockUsers.splice(idx, 1);
-      // Remove password
-      delete mockPasswords[normalizeEmail(admin.email)];
-      // Remove from clientAdmins store
       store.clientAdmins.delete(admin.id);
     }
 
-    localStorage.setItem('mockPasswords', JSON.stringify(mockPasswords));
     persistMockUsers();
     persist(keys.admins, store.clientAdmins);
 
@@ -729,14 +744,7 @@ export const SuperAdminService = {
     }
 
     addAudit('PASSWORD_RESET_INITIATED', 'ClientAdmin', id, admin.organizationId, admin.organizationName, { email: admin.email });
-    const tempPassword = `Temp${Math.random().toString(36).slice(2, 8)}!${Math.floor(Math.random() * 90 + 10)}`;
-    
-    // Save to mock passwords for login simulator
-    const normalizedEmail = normalizeEmail(admin.email);
-    const mockPasswords = JSON.parse(localStorage.getItem('mockPasswords') || '{}');
-    mockPasswords[normalizedEmail] = tempPassword;
-    localStorage.setItem('mockPasswords', JSON.stringify(mockPasswords));
-
+    const tempPassword = generateSecurePassword(10);
     return { tempPassword };
   },
 
@@ -796,11 +804,6 @@ export const SuperAdminService = {
     const idx = mockUsers.findIndex(u => u.id === id || u.email === normalizeEmail(admin.email));
     if (idx !== -1) mockUsers.splice(idx, 1);
     persistMockUsers();
-
-    // Remove password
-    const mockPasswords: Record<string, string> = JSON.parse(localStorage.getItem('mockPasswords') || '{}');
-    delete mockPasswords[normalizeEmail(admin.email)];
-    localStorage.setItem('mockPasswords', JSON.stringify(mockPasswords));
 
     // Remove from store
     store.clientAdmins.delete(id);
@@ -872,10 +875,10 @@ export const SuperAdminService = {
           state: f.state || 'Unknown',
           type: f.type || 'COMMERCIAL',
           approvalStatus: f.status,
-          capacity: f.capacity || 0,
+          capacity: toSlotCount(f.slots, f.capacity, f.floors),
           currentOccupancy: 0,
-          floors: f.floors || 1,
-          slots: f.capacity || 0,
+          floors: toFloorCount(f.floors),
+          slots: toSlotCount(f.slots, f.capacity, f.floors),
           digitalTwinStatus: 'SYNCED',
           deviceHealth: 'HEALTHY',
           bookingsToday: 0,
@@ -924,7 +927,13 @@ export const SuperAdminService = {
     } catch {}
     
     const saFac = store.facilities.get(id);
-    if (saFac) return saFac;
+    if (saFac) {
+      return {
+        ...saFac,
+        floors: toFloorCount((saFac as any).floors),
+        slots: toSlotCount((saFac as any).slots, (saFac as any).capacity, (saFac as any).floors),
+      };
+    }
 
     // Check Client local mock
     try {
@@ -942,10 +951,10 @@ export const SuperAdminService = {
             state: f.state || 'Unknown',
             type: f.type || 'COMMERCIAL',
             approvalStatus: f.status === 'PENDING_APPROVAL' ? 'UNDER_REVIEW' : f.status,
-            capacity: f.totalCapacity || 0,
+            capacity: toSlotCount(f.slots, f.totalCapacity, f.floors),
             currentOccupancy: 0,
-            floors: f.floors || 1,
-            slots: f.totalCapacity || 0,
+            floors: toFloorCount(f.floors),
+            slots: toSlotCount(f.slots, f.totalCapacity, f.floors),
             digitalTwinStatus: 'NOT_CONFIGURED',
             deviceHealth: 'NO_DEVICES',
             bookingsToday: 0,
@@ -980,10 +989,10 @@ export const SuperAdminService = {
         state: f.state || 'Unknown',
         type: f.type || 'COMMERCIAL',
         approvalStatus: f.status === 'PENDING_APPROVAL' ? 'UNDER_REVIEW' : f.status,
-        capacity: f.capacity || 0,
+        capacity: toSlotCount(f.slots, f.capacity, f.floors),
         currentOccupancy: 0,
-        floors: f.floors || 1,
-        slots: f.capacity || 0,
+        floors: toFloorCount(f.floors),
+        slots: toSlotCount(f.slots, f.capacity, f.floors),
         digitalTwinStatus: 'NOT_CONFIGURED',
         deviceHealth: 'NO_DEVICES',
         bookingsToday: 0,
@@ -1024,10 +1033,10 @@ export const SuperAdminService = {
               state: f.state || 'Unknown',
               type: f.type || 'COMMERCIAL',
               approvalStatus: f.status === 'PENDING_APPROVAL' ? 'UNDER_REVIEW' : f.status,
-              capacity: f.totalCapacity || 0,
+              capacity: toSlotCount(f.slots, f.totalCapacity, f.floors),
               currentOccupancy: 0,
-              floors: f.floors || 1,
-              slots: f.totalCapacity || 0,
+              floors: toFloorCount(f.floors),
+              slots: toSlotCount(f.slots, f.totalCapacity, f.floors),
               digitalTwinStatus: 'NOT_CONFIGURED',
               deviceHealth: 'NO_DEVICES',
               bookingsToday: 0,
@@ -1057,10 +1066,10 @@ export const SuperAdminService = {
             state: f.state || 'Unknown',
             type: f.type || 'COMMERCIAL',
             approvalStatus: f.status === 'PENDING_APPROVAL' ? 'UNDER_REVIEW' : f.status,
-            capacity: f.capacity || 0,
+            capacity: toSlotCount(f.slots, f.capacity, f.floors),
             currentOccupancy: 0,
-            floors: f.floors || 1,
-            slots: f.capacity || 0,
+            floors: toFloorCount(f.floors),
+            slots: toSlotCount(f.slots, f.capacity, f.floors),
             digitalTwinStatus: 'NOT_CONFIGURED',
             deviceHealth: 'NO_DEVICES',
             bookingsToday: 0,
@@ -1313,8 +1322,8 @@ export const SuperAdminService = {
       facilityId: f.id,
       facilityName: f.name,
       publishedVersion: f.digitalTwinStatus !== 'NOT_CONFIGURED' ? 1 : null,
-      floors: f.floors,
-      slots: f.slots,
+      floors: toFloorCount((f as any).floors),
+      slots: toSlotCount((f as any).slots, (f as any).capacity, (f as any).floors),
       lastUpdated: f.updatedAt,
       wsConnected: f.digitalTwinStatus === 'SYNCED',
       syncStatus: f.digitalTwinStatus,

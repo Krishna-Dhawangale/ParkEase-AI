@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { z } from 'zod';
 import { motion } from 'framer-motion';
 import {
   Accessibility,
@@ -56,6 +57,7 @@ import { EditorToolbar } from './components/EditorToolbar';
 import { PropertiesPanel } from './components/PropertiesPanel';
 import { FloorNavigator } from './components/FloorNavigator';
 import { SettingsModal } from './components/SettingsModal';
+import { CameraCalibrationModal } from './components/CameraCalibrationModal';
 import type { BuilderSnapshot } from './data';
 
 
@@ -202,9 +204,27 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
   const [isPanningCanvas, setIsPanningCanvas] = useState(false);
   const [isOrbiting, setIsOrbiting] = useState(false);
 
-  // Fetch from backend on mount
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const hydratedFacilityRef = useRef<string | null>(null);
+
+  // Fetch from backend whenever facilityId changes
   useEffect(() => {
     let mounted = true;
+    hydratedFacilityRef.current = null;
+
+    if (facilityId) {
+      const localState = loadBuilderState(activeTenantId, facilityId);
+      setProject(cloneProject(localState.project));
+      setActiveFloorId(localState.activeFloorId);
+      setLayoutRotation(localState.viewportRotation);
+      setVersionHistory(localState.snapshots);
+      const localFloor =
+        localState.project.floors.find((f) => f.id === localState.activeFloorId) ??
+        localState.project.floors[0];
+      setSelectedIds(localFloor?.objects[0]?.id ? [localFloor.objects[0].id] : []);
+    }
+
     async function fetchBackendDraft() {
       if (!facilityId) return;
       try {
@@ -217,6 +237,10 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
         }
       } catch (err) {
         console.error('Failed to load backend digital twin:', err);
+      } finally {
+        if (mounted && facilityId) {
+          hydratedFacilityRef.current = facilityId;
+        }
       }
     }
     fetchBackendDraft();
@@ -239,9 +263,8 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
   const [toast, setToast] = useState('Autosave ready');
   const [validationOpen, setValidationOpen] = useState(true);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isCalibrationOpen, setIsCalibrationOpen] = useState(false);
   const [versionHistory, setVersionHistory] = useState<BuilderSnapshot[]>(() => initialState.snapshots);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const boardRef = useRef<HTMLDivElement>(null);
 
   const activeFloor = project.floors.find((floor) => floor.id === activeFloorId) ?? project.floors[0];
   const selectedObjects = activeFloor.objects.filter((item) => selectedIds.includes(item.id));
@@ -358,7 +381,7 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
       fill: template.fill,
       stroke: template.stroke,
       status: template.status,
-      price: template.status ? 90 : undefined,
+      price: template.status ? Number(activeFacility?.base_price_per_hour ?? 30) : undefined,
       sensorId: template.status ? `SEN-${Math.floor(Math.random() * 9000) + 1000}` : undefined,
       cameraId: type === 'camera' ? `CAM-${Math.floor(Math.random() * 900) + 100}` : undefined,
       text:
@@ -406,7 +429,7 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
           fill: palette.fill,
           stroke: palette.stroke,
           status,
-          price: status === 'vip' ? 180 : 90,
+          price: Number(activeFacility?.base_price_per_hour ?? 30),
           sensorId: `AUTO-${index}`,
           zIndex: 8,
         });
@@ -419,6 +442,30 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
         objects: [...floor.objects.filter((item) => !item.id.startsWith('auto-')), ...generated],
       } : floor),
     }), `Generated ${generated.length} slots`);
+  };
+
+  const setFloorCount = (targetCount: number) => {
+    const count = Math.max(1, Math.min(4, targetCount));
+    commit((draft) => {
+      let nextFloors = [...draft.floors];
+      while (nextFloors.length < count) {
+        const idx = nextFloors.length;
+        nextFloors.push({
+          id: `floor-${Date.now()}-${idx}`,
+          name: `Floor ${idx + 1}`,
+          level: idx + 1,
+          objects: [],
+        });
+      }
+      if (nextFloors.length > count) {
+        nextFloors = nextFloors.slice(0, count);
+      }
+      const nextActive = nextFloors.some((f) => f.id === activeFloorId)
+        ? activeFloorId
+        : nextFloors[0].id;
+      setActiveFloorId(nextActive);
+      return { ...draft, activeFloorId: nextActive, floors: nextFloors };
+    }, `Configured ${count} floor${count > 1 ? 's' : ''}`);
   };
 
   const addFloor = () => {
@@ -530,6 +577,7 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
   }, [activeFloorId, project.floors]);
 
   useEffect(() => {
+    if (facilityId && hydratedFacilityRef.current !== facilityId) return;
     const timer = window.setTimeout(async () => {
       try {
         const payload: PersistedBuilderState = {
@@ -644,10 +692,27 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
   const importJson = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      showToast('Layout JSON exceeds 2 MB limit');
+      return;
+    }
+    const ImportedFloorSchema = z.object({
+      id: z.string().min(1).max(128),
+      name: z.string().min(1).max(128),
+      level: z.number(),
+      objects: z.array(z.record(z.string(), z.unknown())).max(5000),
+    });
+    const ImportedProjectSchema = z.object({
+      mallName: z.string().min(1).max(200),
+      floors: z.array(ImportedFloorSchema).min(1).max(20),
+      activeFloorId: z.string().optional(),
+    }).passthrough();
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result)) as TwinBuilderProject & { activeFloorId?: string };
+        const rawParsed = JSON.parse(String(reader.result));
+        const validated = ImportedProjectSchema.parse(rawParsed);
+        const parsed = validated as unknown as TwinBuilderProject & { activeFloorId?: string };
         const nextProject = cloneProject(parsed);
         const nextActiveFloorId = parsed.activeFloorId ?? parsed.floors[0].id;
         const nextFloor = nextProject.floors.find((floor) => floor.id === nextActiveFloorId) ?? nextProject.floors[0];
@@ -871,7 +936,11 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
       
       <DigitalTwinHeader 
         project={project}
-        mallName={currentTenant?.name || project.mallName}
+        mallName={
+          activeFacility?.id === facilityId && activeFacility?.name
+            ? activeFacility.name
+            : project.parkingName || currentTenant?.name || project.mallName
+        }
         readOnly={readOnly}
         activeFloorId={activeFloorId}
         setActiveFloorId={setActiveFloorId}
@@ -913,6 +982,7 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
         previewMode={previewMode}
         setPreviewMode={setPreviewMode}
         showSettingsMenu={() => setIsSettingsOpen(true)}
+        onOpenCameraCalibration={() => setIsCalibrationOpen(true)}
         layoutEditMode={layoutEditMode && !readOnly}
         setLayoutEditMode={setLayoutEditMode}
       />
@@ -927,6 +997,84 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
         />
         
         <div className="flex flex-col flex-1 relative bg-slate-950 overflow-hidden">
+          {/* 3D Deck Shape, Multi-Floor Count & Ramp Architecture Strip */}
+          {!readOnly && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 bg-slate-900/90 px-4 py-2 text-xs z-20">
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="flex items-center gap-1.5 text-slate-400">
+                  <span className="font-semibold">Deck Shape:</span>
+                  <select
+                    value={project.canvas?.shape || 'rectangle'}
+                    onChange={(e) => updateCanvasSettings({ shape: e.target.value as any })}
+                    className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-xs font-semibold text-sky-300 outline-none"
+                  >
+                    <option value="rectangle">Rectangle</option>
+                    <option value="circle">Circular</option>
+                    <option value="l-shape">L-Shape</option>
+                    <option value="u-shape">U-Shape</option>
+                    <option value="octagon">Octagon</option>
+                    <option value="diamond">Diamond</option>
+                    <option value="hexagon">Hexagon</option>
+                  </select>
+                </label>
+
+                <label className="flex items-center gap-1.5 text-slate-400">
+                  <span className="font-semibold">Floors:</span>
+                  <select
+                    value={Math.min(4, Math.max(1, project.floors.length))}
+                    onChange={(e) => setFloorCount(Number(e.target.value))}
+                    className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-xs font-semibold text-emerald-300 outline-none"
+                  >
+                    <option value={1}>1 Floor (No Ramp)</option>
+                    <option value={2}>2 Floors</option>
+                    <option value={3}>3 Floors</option>
+                    <option value={4}>4 Floors</option>
+                  </select>
+                </label>
+
+                {project.floors.length >= 2 && (
+                  <>
+                    <label className="flex items-center gap-1.5 text-slate-400">
+                      <span className="font-semibold">Ramp Type:</span>
+                      <select
+                        value={project.canvas?.rampStyle || 'spiral'}
+                        onChange={(e) => updateCanvasSettings({ rampStyle: e.target.value as any })}
+                        className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-xs font-semibold text-blue-300 outline-none"
+                      >
+                        <option value="spiral">Helical Spiral</option>
+                        <option value="straight">Straight Sloped</option>
+                        <option value="custom">Custom Ramp Tiles</option>
+                      </select>
+                    </label>
+
+                    <label className="flex items-center gap-1.5 text-slate-400">
+                      <span className="font-semibold">Ramp Side:</span>
+                      <select
+                        value={project.canvas?.rampSide || 'east'}
+                        onChange={(e) => updateCanvasSettings({ rampSide: e.target.value as any })}
+                        className="rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-xs font-semibold text-blue-300 outline-none"
+                      >
+                        <option value="east">East (Right)</option>
+                        <option value="west">West (Left)</option>
+                        <option value="south">South (Front)</option>
+                        <option value="north">North (Back)</option>
+                      </select>
+                    </label>
+                  </>
+                )}
+              </div>
+
+              {project.floors.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={() => addObject('ramp', 880, 420)}
+                  className="rounded-md border border-blue-500/40 bg-blue-600/20 px-2.5 py-1 text-xs font-semibold text-blue-300 hover:bg-blue-600/30 transition"
+                >
+                  + Add Ramp Tile
+                </button>
+              )}
+            </div>
+          )}
           {/* Zoom controls float */}
           <div className="absolute top-3 left-3 z-10 flex flex-col gap-1.5">
              <div className="flex items-center gap-1 bg-slate-900/90 backdrop-blur border border-slate-800 rounded-lg p-1 shadow-lg">
@@ -1072,6 +1220,18 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
           updateCanvasSettings={updateCanvasSettings}
         />
       )}
+
+      <CameraCalibrationModal
+        isOpen={isCalibrationOpen}
+        onClose={() => setIsCalibrationOpen(false)}
+        facilityId={facilityId || activeFacility?.id}
+        floorId={activeFloor?.id}
+        floorName={activeFloor?.name}
+        objects={activeFloor?.objects || []}
+        canvasWidth={project.canvas?.width || 1200}
+        canvasHeight={project.canvas?.height || 800}
+        onToast={showToast}
+      />
 
       <div className="fixed bottom-4 right-4 z-50 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-bold text-white shadow-xl opacity-0 animate-in fade-in slide-in-from-bottom-4 duration-300" style={{ display: toast ? 'block' : 'none' }}>
         {toast}

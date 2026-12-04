@@ -5,6 +5,8 @@ import { motion } from 'framer-motion';
 import { auth } from '../../lib/firebase';
 import { updatePassword, updateProfile } from 'firebase/auth';
 import { useAuthStore } from '../../store';
+import { ApiClient } from '../../lib/api-client';
+import { validatePasswordStrength } from '../../lib/security';
 
 export function ForcePasswordChange() {
   const navigate = useNavigate();
@@ -20,8 +22,9 @@ export function ForcePasswordChange() {
       setError('Passwords do not match.');
       return;
     }
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters.');
+    const strengthErr = validatePasswordStrength(password);
+    if (strengthErr) {
+      setError(strengthErr);
       return;
     }
 
@@ -32,15 +35,29 @@ export function ForcePasswordChange() {
       const currentUser = auth.currentUser;
       if (!currentUser) throw new Error('Not authenticated');
 
-      // 1. Update the actual password in Firebase
+      // 1. Update password in Firebase Auth
       await updatePassword(currentUser, password);
 
-      // 2. Remove the FORCE_RESET tag
+      // 2. Remove FORCE_RESET tag & clear flag in Postgres backend
       await updateProfile(currentUser, { photoURL: '' });
+      const freshIdToken = await currentUser.getIdToken(true);
+      const backendRes = await ApiClient.post<any>('/auth/firebase-login', {
+        id_token: freshIdToken,
+        role: user?.role || 'CUSTOMER',
+        tenant_id: user?.tenantId,
+      });
+      if (!backendRes?.access_token) {
+        throw new Error('Failed to refresh session after password change.');
+      }
+      sessionStorage.setItem('parkease-token', backendRes.access_token);
+      if (backendRes.refresh_token) {
+        sessionStorage.setItem('parkease-refresh-token', backendRes.refresh_token);
+      }
+      await ApiClient.post('/users/me/password-changed', {}).catch(() => {});
 
-      // 3. Update the global Zustand store to remove the flag
+      // 3. Update Zustand store with fresh backend JWT
       if (user) {
-        setAuth(await currentUser.getIdToken(), { ...user, requiresPasswordChange: false });
+        setAuth(backendRes.access_token, { ...(backendRes.user || user), requiresPasswordChange: false });
       }
 
       // 4. Redirect to their dashboard

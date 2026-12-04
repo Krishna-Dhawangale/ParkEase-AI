@@ -13,11 +13,7 @@ import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { motion, AnimatePresence } from 'framer-motion';
-import usePlacesAutocomplete, {
-  getGeocode,
-  getLatLng,
-} from 'use-places-autocomplete';
-import { useGoogleMaps } from '../../providers/GoogleMapsProvider';
+import { searchPlaces, type PlaceSuggestion } from '../../lib/geo';
 import { VehicleService } from '../../services/vehicle.service';
 
 const navItems = [
@@ -40,8 +36,9 @@ export function CustomerLayout() {
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [hasVehicles, setHasVehicles] = useState(false);
   const [currentTime, setCurrentTime] = useState(new Date());
-  
-  const { isLoaded } = useGoogleMaps();
+  const [searchValue, setSearchValue] = useState('');
+  const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
+  const [isSearchingPlaces, setIsSearchingPlaces] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
@@ -74,57 +71,91 @@ export function CustomerLayout() {
     return Math.round((completed / total) * 100);
   }, [user, hasVehicles]);
 
-  const requestOptions = React.useMemo(() => {
-    const opts: any = {
-      componentRestrictions: { country: 'in' },
-    };
-
-    if (storeLoc?.latitude && storeLoc?.longitude) {
-      opts.locationBias = {
-        radius: 50000, 
-        center: { lat: storeLoc.latitude, lng: storeLoc.longitude }
-      };
+  useEffect(() => {
+    const query = searchValue.trim();
+    if (!query || !isDropdownOpen) {
+      setSuggestions([]);
+      setIsSearchingPlaces(false);
+      return;
     }
-    return opts;
-  }, [storeLoc?.latitude, storeLoc?.longitude]);
 
-  const {
-    ready,
-    value,
-    suggestions: { status, data, loading },
-    setValue,
-    clearSuggestions,
-    init,
-  } = usePlacesAutocomplete({
-    requestOptions,
-    debounce: 300,
-    initOnMount: false,
-  });
-
-  React.useEffect(() => {
-    if (isLoaded) {
-      init();
-    }
-  }, [isLoaded, init]);
-  
-  const handleSelect = async (description: string) => {
-    setValue(description, false);
-    clearSuggestions();
-    setIsDropdownOpen(false);
-
-    try {
-      const results = await getGeocode({ address: description });
-      const { lat, lng } = await getLatLng(results[0]);
-      
-      const name = description.split(',')[0];
-      setSearchDestination(name, description, lat, lng);
-      
-      // Navigate to search if not already there
-      if (location.pathname !== '/customer/search') {
-        navigate('/customer/search');
+    let cancelled = false;
+    setIsSearchingPlaces(true);
+    const timer = setTimeout(async () => {
+      try {
+        const bias = storeLoc?.latitude && storeLoc?.longitude
+          ? { lat: storeLoc.latitude, lon: storeLoc.longitude }
+          : { lat: 21.1458, lon: 79.0882 };
+        const results = await searchPlaces(query, bias, 5);
+        if (!cancelled) {
+          setSuggestions(results);
+        }
+      } catch (err) {
+        console.warn('Error searching places:', err);
+        if (!cancelled) setSuggestions([]);
+      } finally {
+        if (!cancelled) setIsSearchingPlaces(false);
       }
-    } catch (error) {
-      console.error('Error getting geocode: ', error);
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchValue, isDropdownOpen, storeLoc?.latitude, storeLoc?.longitude]);
+
+  const handleSelectPlace = (item: PlaceSuggestion) => {
+    const fullAddress = item.address || item.name;
+    setSearchValue(fullAddress);
+    setSuggestions([]);
+    setIsDropdownOpen(false);
+    setSearchDestination(item.name || fullAddress.split(',')[0], fullAddress, item.lat, item.lng);
+    if (location.pathname !== '/customer/search') {
+      navigate('/customer/search');
+    }
+  };
+
+  const handleSearchSubmit = async () => {
+    const query = searchValue.trim();
+    if (!query) return;
+    if (suggestions.length > 0) {
+      handleSelectPlace(suggestions[0]);
+      return;
+    }
+    try {
+      const bias = storeLoc?.latitude && storeLoc?.longitude
+        ? { lat: storeLoc.latitude, lon: storeLoc.longitude }
+        : undefined;
+      const results = await searchPlaces(query, bias, 1);
+      if (results.length > 0) {
+        handleSelectPlace(results[0]);
+        return;
+      }
+
+      // Fallback: match against backend facilities (city / name / fuzzy typo)
+      const { ApiClient } = await import('../../lib/api-client');
+      const facs = await ApiClient.get<any[]>('/facilities/');
+      const qLower = query.toLowerCase();
+      const matched = (facs || []).find((f) => {
+        const hay = `${f.name || ''} ${f.city || ''} ${f.street || ''}`.toLowerCase();
+        if (hay.includes(qLower)) return true;
+        // Handle minor character transpositions like "wraud" -> "warud"
+        const sortedQ = qLower.split('').sort().join('');
+        return [f.city, f.name].some(
+          (tok) => tok && String(tok).toLowerCase().split('').sort().join('') === sortedQ
+        );
+      });
+      if (matched && matched.latitude && matched.longitude) {
+        handleSelectPlace({
+          id: matched.id,
+          name: matched.city || matched.name,
+          address: [matched.city, matched.state].filter(Boolean).join(', ') || matched.name,
+          lat: Number(matched.latitude),
+          lng: Number(matched.longitude),
+        });
+      }
+    } catch (err) {
+      console.error('Error searching destination:', err);
     }
   };
   
@@ -147,7 +178,7 @@ export function CustomerLayout() {
 
   const handleLogout = () => {
     logout();
-    navigate('/customer/login');
+    navigate('/login/user');
   };
 
   const SidebarContent = () => (
@@ -264,16 +295,7 @@ export function CustomerLayout() {
             <form 
               onSubmit={(e) => {
                 e.preventDefault();
-                if (value.trim()) {
-                  // If they just hit enter without selecting, you might want to pick the first result.
-                  // For now, let's just trigger selection of whatever is typed.
-                  if (data && data.length > 0) {
-                    handleSelect(data[0].description);
-                  } else {
-                    // Fallback
-                    handleSelect(value.trim());
-                  }
-                }
+                handleSearchSubmit();
               }}
               className="relative w-full max-w-md hidden md:block group ml-4"
             >
@@ -282,16 +304,15 @@ export function CustomerLayout() {
               </div>
               <input
                 type="text"
-                value={value}
+                value={searchValue}
                 onChange={(e) => {
-                  setValue(e.target.value);
+                  setSearchValue(e.target.value);
                   if (e.target.value.trim() === '') {
                     clearSearchDestination();
                   }
                   setIsDropdownOpen(true);
                 }}
                 onFocus={() => setIsDropdownOpen(true)}
-                disabled={!ready}
                 placeholder="Enter your destination or search nearby parking"
                 className="block w-full pl-10 pr-[88px] py-2.5 border border-gray-200 dark:border-[#232A45] rounded-full leading-5 bg-gray-50/50 dark:bg-[#111628] text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-black/5 dark:focus:ring-purple-500/20 focus:border-gray-300 dark:focus:border-purple-500 focus:bg-white dark:focus:bg-[#161D36] sm:text-sm transition-all shadow-sm"
               />
@@ -303,7 +324,7 @@ export function CustomerLayout() {
 
               {/* Suggestions Dropdown */}
               <AnimatePresence>
-                {isDropdownOpen && (value || status === 'OK') && (
+                {isDropdownOpen && (searchValue || suggestions.length > 0) && (
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setIsDropdownOpen(false)}></div>
                     <motion.div 
@@ -336,15 +357,15 @@ export function CustomerLayout() {
                           </div>
                         </button>
 
-                        {status === 'OK' && (
+                        {suggestions.length > 0 && (
                           <>
                             <div className="my-1 border-t border-gray-100 dark:border-[#232A45]"></div>
                             <div className="flex flex-col">
-                              {data.map(({ place_id, description, structured_formatting: { main_text, secondary_text } }) => (
+                              {suggestions.map((item) => (
                                 <button
-                                  key={place_id}
+                                  key={item.id}
                                   type="button"
-                                  onClick={() => handleSelect(description)}
+                                  onClick={() => handleSelectPlace(item)}
                                   className="w-full flex items-start gap-3 p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-[#1B2345] transition-colors text-left"
                                 >
                                   <div className="mt-0.5">
@@ -352,10 +373,10 @@ export function CustomerLayout() {
                                   </div>
                                   <div className="flex-1 min-w-0">
                                     <div className="font-medium text-sm text-gray-900 dark:text-white truncate">
-                                      {main_text}
+                                      {item.name}
                                     </div>
                                     <div className="text-[11px] text-gray-500 dark:text-[#A1A6C4] truncate">
-                                      {secondary_text}
+                                      {item.address}
                                     </div>
                                   </div>
                                 </button>
@@ -364,7 +385,7 @@ export function CustomerLayout() {
                           </>
                         )}
                         
-                        {status === 'ZERO_RESULTS' && value && (
+                        {!isSearchingPlaces && suggestions.length === 0 && searchValue.trim() && (
                           <div className="p-4 text-center text-gray-500 dark:text-[#A1A6C4] text-xs">
                             No locations found.
                           </div>
@@ -464,7 +485,7 @@ export function CustomerLayout() {
         </header>
 
         {/* Page Content Area - Native Scroll */}
-        <div className="flex-1 relative z-0">
+        <div className="flex-1 relative">
           <Outlet />
         </div>
       </main>
