@@ -21,7 +21,7 @@ export const PropertiesPanel: React.FC<PropertiesPanelProps> = ({
   if (!layoutEditMode) return null;
 
   return (
-    <div className="flex w-[220px] flex-col bg-[#0b101a] border-l border-slate-800/80 p-3 text-slate-300 overflow-y-auto overflow-x-hidden overscroll-contain custom-scrollbar shadow-2xl z-20">
+    <div className="flex w-full lg:w-[220px] max-h-64 lg:max-h-none shrink-0 flex-col bg-[#0b101a] border-t lg:border-t-0 lg:border-l border-slate-800/80 p-3 text-slate-300 overflow-y-auto overflow-x-hidden overscroll-contain custom-scrollbar shadow-2xl z-20">
       <div className="mb-4 text-[10px] font-bold tracking-widest text-slate-500 uppercase flex items-center justify-between">
         Properties
       </div>

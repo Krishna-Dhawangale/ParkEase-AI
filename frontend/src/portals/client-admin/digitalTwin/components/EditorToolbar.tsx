@@ -33,7 +33,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   if (!layoutEditMode) return null;
 
   return (
-    <div className="flex w-[200px] flex-col bg-slate-900 border-r border-slate-800 p-3 text-white overflow-y-auto overscroll-contain overflow-x-hidden custom-scrollbar">
+    <div className="flex w-full lg:w-[200px] max-h-48 lg:max-h-none shrink-0 flex-col bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-800 p-3 text-white overflow-y-auto overscroll-contain overflow-x-hidden custom-scrollbar">
       <div className="mb-4 text-[10px] font-bold tracking-wider text-slate-500 uppercase">Tools</div>
       <div className="flex flex-col gap-1">
         {toolItems.map((item) => (
@@ -88,7 +88,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
                 style={{ backgroundColor: item.fill, color: item.stroke }}
               >
                 {/* Fallback visual indicator for components without icons */}
-                {item.type.includes('gate') ? 'G' : item.type.includes('slot') ? 'P' : item.type.includes('camera') ? 'C' : ''}
+                {item.type.includes('gate') ? 'G' : item.type.includes('slot') ? 'P' : item.type.includes('camera') ? 'C' : item.type === 'ramp' ? '↗' : ''}
               </div>
               <span className="text-[9px] font-semibold text-slate-500 text-center leading-[1.1] w-full truncate px-0.5">{item.label}</span>
             </div>

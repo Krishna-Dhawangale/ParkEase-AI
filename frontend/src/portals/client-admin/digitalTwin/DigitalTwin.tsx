@@ -207,6 +207,9 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
   const fileInputRef = useRef<HTMLInputElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
   const hydratedFacilityRef = useRef<string | null>(null);
+  const canvasPointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchDistRef = useRef<number>(0);
+  const pinchZoomRef = useRef<number>(zoom);
 
   // Fetch from backend whenever facilityId changes
   useEffect(() => {
@@ -617,6 +620,18 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
   }, [getSelectedIdsForFloor]);
 
   const handlePointerMove = (event: React.PointerEvent) => {
+    if (canvasPointersRef.current.has(event.pointerId)) {
+      canvasPointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (canvasPointersRef.current.size >= 2) {
+        const pts = Array.from(canvasPointersRef.current.values());
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        if (pinchDistRef.current > 0 && dist > 0) {
+          const nextZoom = Math.max(0.25, Math.min(2.5, pinchZoomRef.current * (dist / pinchDistRef.current)));
+          setZoom(nextZoom);
+        }
+        return;
+      }
+    }
     if (isPanningCanvas && canvasDragStart) {
       const dx = event.clientX - canvasDragStart.x;
       const dy = event.clientY - canvasDragStart.y;
@@ -658,7 +673,16 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
     }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (event?: React.PointerEvent) => {
+    if (event) {
+      canvasPointersRef.current.delete(event.pointerId);
+      if (canvasPointersRef.current.size < 2) {
+        pinchDistRef.current = 0;
+      }
+    } else {
+      canvasPointersRef.current.clear();
+      pinchDistRef.current = 0;
+    }
     setIsPanningCanvas(false);
     setIsOrbiting(false);
     setCanvasDragStart(null);
@@ -931,7 +955,7 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
   }, [visibleObjects, selectedIds, lockedLayers, layoutEditMode, contextMenu]);
 
   return (
-    <div className="flex flex-col h-[calc(100vh-6rem)] min-h-[760px] bg-slate-950 overflow-hidden text-slate-200 font-sans">
+    <div className="flex flex-col min-h-[460px] lg:h-[calc(100vh-6rem)] lg:min-h-[760px] bg-slate-950 overflow-y-auto lg:overflow-hidden text-slate-200 font-sans">
       <input ref={fileInputRef} type="file" accept="application/json" className="hidden" onChange={importJson} />
       
       <DigitalTwinHeader 
@@ -987,7 +1011,7 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
         setLayoutEditMode={setLayoutEditMode}
       />
 
-      <div className="flex flex-1 overflow-hidden relative">
+      <div className="flex flex-col lg:flex-row flex-1 overflow-visible lg:overflow-hidden relative">
         <EditorToolbar 
           tool={tool}
           setTool={setTool}
@@ -1093,11 +1117,21 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
           </div>
 
           <div 
-            className="flex-1 overflow-auto outline-none"
-            style={{ perspective: '1800px', perspectiveOrigin: '50% 20%' }}
+            className="flex-1 min-h-[360px] overflow-auto outline-none"
+            style={{ perspective: '1800px', perspectiveOrigin: '50% 20%', touchAction: 'none' }}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
             onPointerDown={(e) => {
+              canvasPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+              if (canvasPointersRef.current.size >= 2) {
+                const pts = Array.from(canvasPointersRef.current.values());
+                pinchDistRef.current = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+                pinchZoomRef.current = zoom;
+                setIsPanningCanvas(false);
+                setIsOrbiting(false);
+                return;
+              }
               if (e.button === 1 || e.target === e.currentTarget || (boardRef.current && e.target === boardRef.current)) {
                 if (previewMode === '3D') {
                   setIsOrbiting(true);
@@ -1167,7 +1201,7 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
                 </div>
               )}
 
-              <div className="absolute bottom-5 right-5 h-28 w-40 rounded-xl border border-white/60 bg-white/90 p-2 shadow-xl backdrop-blur dark:bg-slate-950/90">
+              <div className="hidden sm:block absolute bottom-5 right-5 h-28 w-40 rounded-xl border border-white/60 bg-white/90 p-2 shadow-xl backdrop-blur dark:bg-slate-950/90">
                 <div className="relative h-full w-full overflow-hidden rounded-lg bg-slate-200 dark:bg-slate-800">
                   {visibleObjects.slice(0, 40).map((item) => (
                     <button

@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, RotateCcw, RotateCw, Save, Upload, Loader2, Undo, Settings } from 'lucide-react';
+import { ArrowLeft, RotateCcw, RotateCw, Save, Upload, Loader2, Undo, Settings, Camera } from 'lucide-react';
 import { cn } from '../../../../lib/utils';
 import type { TwinBuilderProject } from '../data';
 
@@ -18,6 +18,7 @@ interface DigitalTwinHeaderProps {
   previewMode: '2D' | '3D' | 'Simulation';
   setPreviewMode: (mode: '2D' | '3D' | 'Simulation') => void;
   showSettingsMenu?: () => void;
+  onOpenCameraCalibration?: () => void;
   saving?: boolean;
   layoutEditMode?: boolean;
   setLayoutEditMode?: (mode: boolean) => void;
@@ -38,34 +39,35 @@ export const DigitalTwinHeader: React.FC<DigitalTwinHeaderProps> = ({
   previewMode,
   setPreviewMode,
   showSettingsMenu,
+  onOpenCameraCalibration,
   saving = false,
   layoutEditMode,
   setLayoutEditMode
 }) => {
   return (
-    <div className="flex h-14 items-center justify-between border-b border-slate-800 bg-slate-950 px-4 text-white">
+    <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-950 px-3 sm:px-4 py-2 lg:py-0 text-white">
       {/* Left */}
-      <div className="flex items-center gap-4">
-        <button className="text-slate-400 hover:text-white transition-colors" title="Back">
+      <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+        <button type="button" aria-label="Back" className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 flex items-center justify-center text-slate-400 hover:text-white transition-colors" title="Back">
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-sm font-bold tracking-tight">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <h1 className="text-sm font-bold tracking-tight truncate">
               {readOnly ? 'Digital Twin Replica' : 'Digital Twin Builder'}
             </h1>
             {!readOnly && (
-              <span className="rounded-full border border-slate-700 bg-slate-800 px-2.5 py-0.5 text-[10px] font-bold text-slate-300">
+              <span className="shrink-0 rounded-full border border-slate-700 bg-slate-800 px-2.5 py-0.5 text-[10px] font-bold text-slate-300">
                 Draft v{project.version}
               </span>
             )}
           </div>
-          <p className="text-[11px] text-slate-500">{mallName}</p>
+          <p className="text-[11px] text-slate-500 truncate">{mallName}</p>
         </div>
       </div>
 
       {/* Center/Right */}
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         {saving && (
           <span className="flex items-center gap-2 text-xs text-slate-400 mr-2">
             <Loader2 className="h-3 w-3 animate-spin" /> Saving...
@@ -120,6 +122,16 @@ export const DigitalTwinHeader: React.FC<DigitalTwinHeaderProps> = ({
             <button onClick={showSettingsMenu} className="p-1.5 text-slate-400 hover:text-white transition-colors" title="Settings">
               <Settings className="h-4 w-4" />
             </button>
+            {onOpenCameraCalibration && (
+              <button
+                onClick={onOpenCameraCalibration}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 text-xs font-bold text-sky-300 transition hover:bg-sky-500/20"
+                title="Engine 01 Camera Calibration"
+              >
+                <Camera className="h-3.5 w-3.5" />
+                Calibrate Camera
+              </button>
+            )}
 
             <div className="h-4 w-px bg-slate-800 mx-1" />
 

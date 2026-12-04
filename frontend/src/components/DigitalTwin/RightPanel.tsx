@@ -27,7 +27,7 @@ export const RightPanel: React.FC = () => {
           animate={{ x: 0 }}
           exit={{ x: '100%' }}
           transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-          className="absolute right-0 top-0 h-full w-[380px] bg-[#070B17]/95 backdrop-blur-2xl border-l border-white/10 z-50 p-6 flex flex-col shadow-2xl text-slate-200"
+          className="absolute right-0 top-0 h-full w-full sm:w-[380px] max-w-full bg-[#070B17]/95 backdrop-blur-2xl border-l border-white/10 z-50 p-4 sm:p-6 flex flex-col shadow-2xl text-slate-200 overflow-y-auto"
         >
           {/* Header */}
           <div className="flex justify-between items-center mb-8 border-b border-white/5 pb-4">
