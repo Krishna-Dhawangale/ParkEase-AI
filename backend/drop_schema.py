@@ -1,8 +1,10 @@
 import asyncio
+import os
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy import text
 
-engine = create_async_engine('postgresql+asyncpg://postgres:ParkEaseAI@127.0.0.1:5432/parkease_ai', isolation_level='AUTOCOMMIT')
+db_url = os.environ["DATABASE_URL"]
+engine = create_async_engine(db_url, isolation_level='AUTOCOMMIT')
 
 async def main():
     async with engine.connect() as conn:

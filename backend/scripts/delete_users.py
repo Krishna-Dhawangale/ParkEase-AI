@@ -11,7 +11,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.models.user import User
 from app.core.config import settings
-from app.core.firebase import init_firebase
+from app.core.firebase import _init_firebase_admin
 
 async def main():
     # Database URL
@@ -19,7 +19,7 @@ async def main():
     engine = create_async_engine(DATABASE_URL)
     async_session = sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
-    emails_to_delete = ["prathameshdeshmukh090@gmail.com", "topg45330@gmail.com"]
+    emails_to_delete = [e.strip() for e in os.getenv("TARGET_DELETE_EMAILS", "").split(",") if e.strip()]
 
     async with async_session() as session:
         for email in emails_to_delete:

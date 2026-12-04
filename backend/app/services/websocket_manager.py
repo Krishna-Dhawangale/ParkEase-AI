@@ -25,11 +25,15 @@ class ConnectionManager:
         logger.info(f"WebSocket client disconnected from facility channel: {facility_id}")
 
     async def broadcast_to_facility(self, facility_id: str, message: dict):
-        connections = self.facility_channels.get(facility_id, [])
+        connections = list(self.facility_channels.get(facility_id, []))
+        dead_sockets: List[WebSocket] = []
         for connection in connections:
             try:
                 await connection.send_json(message)
             except Exception as e:
-                logger.error(f"Error broadcasting WebSocket message: {e}")
+                logger.warning(f"Removing dead WebSocket during broadcast: {type(e).__name__}")
+                dead_sockets.append(connection)
+        for dead in dead_sockets:
+            self.disconnect(dead, facility_id)
 
 manager = ConnectionManager()

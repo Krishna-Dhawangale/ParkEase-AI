@@ -1,8 +1,9 @@
+import os
 import asyncio
 import asyncpg
 
 async def run():
-    conn = await asyncpg.connect('postgresql://postgres:ParkEaseAI@127.0.0.1:5432/parkease_ai')
+    conn = await asyncpg.connect(os.environ['DATABASE_URL'].replace('+asyncpg',''))
     try:
         await conn.execute('ALTER TABLE parking_slots ADD COLUMN deleted_at TIMESTAMP WITH TIME ZONE;')
         print("Column added successfully.")

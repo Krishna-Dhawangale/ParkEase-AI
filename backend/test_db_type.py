@@ -1,9 +1,10 @@
+import os
 import asyncio
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy import text
 
 async def main():
-    engine = create_async_engine('postgresql+asyncpg://postgres:ParkEaseAI@127.0.0.1:5432/parkease_ai')
+    engine = create_async_engine(os.environ['DATABASE_URL'])
     async with engine.begin() as conn:
         await conn.execute(text("""
             ALTER TABLE bookings 

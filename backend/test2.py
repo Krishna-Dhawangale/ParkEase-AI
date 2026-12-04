@@ -1,9 +1,10 @@
+import os
 import asyncio
 import asyncpg
 import json
 
 async def run():
-    conn = await asyncpg.connect('postgresql://postgres:ParkEaseAI@127.0.0.1:5432/parkease_ai')
+    conn = await asyncpg.connect(os.environ['DATABASE_URL'].replace('+asyncpg',''))
     rows = await conn.fetch("SELECT id, name, draft_digital_twin_json FROM facilities WHERE name='amazon'")
     print(f'Found {len(rows)} facilities named amazon')
     for r in rows:
