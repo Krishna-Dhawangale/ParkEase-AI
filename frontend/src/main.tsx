@@ -2,6 +2,9 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.tsx'
 import './index.css'
+import 'leaflet/dist/leaflet.css';
+
+
 
 // Apply saved theme before rendering to prevent FOUC
 const savedPref = localStorage.getItem('parkease-theme') || 'system';
@@ -22,8 +25,8 @@ if (applyDark) {
   document.documentElement.setAttribute('data-theme', 'light');
 }
 
-class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasError: boolean, error: any}> {
-  constructor(props: {children: React.ReactNode}) {
+class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { hasError: boolean, error: any }> {
+  constructor(props: { children: React.ReactNode }) {
     super(props);
     this.state = { hasError: false, error: null };
   }
@@ -35,10 +38,14 @@ class ErrorBoundary extends React.Component<{children: React.ReactNode}, {hasErr
   render() {
     if (this.state.hasError) {
       return (
-        <div style={{ padding: 20, color: 'red', background: 'white' }}>
-          <h1>Something went wrong.</h1>
-          <pre>{this.state.error?.toString()}</pre>
-          <pre>{this.state.error?.stack}</pre>
+        <div style={{ padding: 24, fontFamily: 'system-ui, sans-serif', maxWidth: 480, margin: '48px auto' }}>
+          <h1 style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>Something went wrong.</h1>
+          <p style={{ fontSize: 14, color: '#4b5563', marginBottom: 16 }}>
+            An unexpected error occurred. Please refresh the page to continue.
+          </p>
+          {import.meta.env.DEV && this.state.error && (
+            <pre style={{ fontSize: 12, color: '#b91c1c', overflow: 'auto' }}>{String(this.state.error?.message || this.state.error)}</pre>
+          )}
         </div>
       );
     }

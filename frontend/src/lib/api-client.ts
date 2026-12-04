@@ -31,11 +31,36 @@ export class ApiClient {
     if (isRefreshing) return false;           // avoid re-entrant loops
     isRefreshing = true;
     try {
+      // 1. Try backend refresh_token endpoint first (30-min access + 7-day refresh JWT)
+      const storedRefreshToken = sessionStorage.getItem('parkease-refresh-token');
+      if (storedRefreshToken) {
+        try {
+          const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refresh_token: storedRefreshToken }),
+          });
+          if (refreshRes.ok) {
+            const refreshData = await refreshRes.json();
+            if (refreshData?.access_token) {
+              sessionStorage.setItem('parkease-token', refreshData.access_token);
+              if (refreshData.refresh_token) {
+                sessionStorage.setItem('parkease-refresh-token', refreshData.refresh_token);
+              }
+              return true;
+            }
+          } else {
+            sessionStorage.removeItem('parkease-refresh-token');
+          }
+        } catch {
+          // Fall back to Firebase ID token exchange below
+        }
+      }
+
       let firebaseUser = auth.currentUser;
       
       // If Firebase hasn't loaded yet, wait up to 3 seconds for it
       if (!firebaseUser) {
-        console.info('[ApiClient] auth.currentUser is null, waiting for Firebase...');
         const { onAuthStateChanged } = await import('firebase/auth');
         firebaseUser = await new Promise<any>((resolve) => {
           const timeout = setTimeout(() => resolve(null), 3000);
@@ -48,15 +73,11 @@ export class ApiClient {
       }
 
       if (!firebaseUser) {
-        console.warn('[ApiClient] No Firebase user session — cannot refresh token. User needs to log in again.');
         return false;
       }
 
-      console.info('[ApiClient] Firebase user found:', firebaseUser.email, '— getting fresh ID token...');
-
       // Get a fresh Firebase ID token (forces refresh from Firebase servers)
       const freshIdToken = await firebaseUser.getIdToken(true);
-      console.info('[ApiClient] Got fresh Firebase ID token (length:', freshIdToken.length, ')');
 
       // Read stored user to forward role/tenantId
       let role = 'CUSTOMER';
@@ -68,7 +89,6 @@ export class ApiClient {
       } catch { /* ignore */ }
 
       // Exchange for a new ParkEase JWT
-      console.info('[ApiClient] Exchanging Firebase token for ParkEase JWT (role:', role, ')...');
       const res = await fetch(`${API_BASE_URL}/auth/firebase-login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -76,24 +96,22 @@ export class ApiClient {
       });
 
       if (!res.ok) {
-        const errBody = await res.text();
-        console.error('[ApiClient] Token exchange failed:', res.status, errBody);
         return false;
       }
 
       const data = await res.json();
       const newToken: string | undefined = data.access_token;
       if (!newToken) {
-        console.error('[ApiClient] No access_token in response:', data);
         return false;
       }
 
       // Persist the fresh ParkEase JWT
       sessionStorage.setItem('parkease-token', newToken);
-      console.info('[ApiClient] Token refreshed successfully (new token length:', newToken.length, ')');
+      if (data.refresh_token) {
+        sessionStorage.setItem('parkease-refresh-token', data.refresh_token);
+      }
       return true;
-    } catch (err) {
-      console.error('[ApiClient] Token refresh failed:', err);
+    } catch {
       return false;
     } finally {
       isRefreshing = false;

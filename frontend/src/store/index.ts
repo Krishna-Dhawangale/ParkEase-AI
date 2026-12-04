@@ -177,6 +177,7 @@ export const useAuthStore = create<AuthStore>((set) => ({
   },
   logout: () => {
     sessionStorage.removeItem('parkease-token');
+    sessionStorage.removeItem('parkease-refresh-token');
     sessionStorage.removeItem('parkease-user');
     sessionStorage.removeItem('parkease-tenant');
     set({ isAuthenticated: false, user: null, token: null });
@@ -208,8 +209,6 @@ export const useAuthStore = create<AuthStore>((set) => ({
 
       if (!isLikelyFirebaseToken && !hasNoToken) return; // Token looks fine
 
-      console.info('[AuthStore] Detected stale/missing ParkEase JWT. Attempting background refresh...');
-
       try {
         const freshIdToken = await firebaseUser.getIdToken(true);
         const storedUser = JSON.parse(sessionStorage.getItem('parkease-user') || '{}');
@@ -233,13 +232,10 @@ export const useAuthStore = create<AuthStore>((set) => ({
               ...storedUser,
               ...(data.user || {}),
             });
-            console.info('[AuthStore] Background token refresh succeeded');
           }
-        } else {
-          console.warn('[AuthStore] Background token refresh failed:', res.status);
         }
-      } catch (err) {
-        console.warn('[AuthStore] Background token refresh error:', err);
+      } catch {
+        // Ignore best-effort background refresh failures
       }
     }, { onlyOnce: true } as any);
   } catch (e) {

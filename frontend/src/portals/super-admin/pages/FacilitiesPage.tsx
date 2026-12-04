@@ -47,8 +47,16 @@ export function FacilitiesPage() {
   }, [params]);
 
   useEffect(() => {
-    const wsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8000/api/v1/ws';
-    const ws = new WebSocket(wsUrl);
+    const wsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8000';
+    const normalizedWsUrl = wsUrl.endsWith('/api/v1/ws') ? wsUrl.replace(/\/api\/v1\/ws$/, '') : wsUrl;
+    const ws = new WebSocket(`${normalizedWsUrl}/ws?facility_id=global`);
+
+    ws.onopen = () => {
+      const token = sessionStorage.getItem('parkease-token');
+      if (token) {
+        ws.send(JSON.stringify({ type: 'AUTH', token }));
+      }
+    };
 
     ws.onmessage = (event) => {
       try {

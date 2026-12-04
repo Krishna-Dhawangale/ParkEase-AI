@@ -28,15 +28,9 @@ ws_connect_limiter = SlidingWindowRateLimiter(
 )
 
 
-async def _authenticate_ws_user(websocket: WebSocket) -> User | None:
-    token = websocket.query_params.get("token")
-    if not token:
-        auth_header = websocket.headers.get("authorization", "")
-        if auth_header.lower().startswith("bearer "):
-            token = auth_header[7:].strip()
+async def _resolve_token_user(token: str) -> User | None:
     if not token:
         return None
-
     user_id = None
     payload = decode_access_token(token)
     if payload and payload.get("sub"):
@@ -53,6 +47,17 @@ async def _authenticate_ws_user(websocket: WebSocket) -> User | None:
         if not user or str(getattr(user, "account_status", "ACTIVE")).upper() == "DISABLED":
             return None
         return user
+
+
+async def _authenticate_ws_user(websocket: WebSocket) -> User | None:
+    token = websocket.query_params.get("token")
+    if not token:
+        auth_header = websocket.headers.get("authorization", "")
+        if auth_header.lower().startswith("bearer "):
+            token = auth_header[7:].strip()
+    if not token:
+        return None
+    return await _resolve_token_user(token)
 
 
 async def _can_subscribe_facility(user: User, facility_id: str) -> bool:
@@ -105,14 +110,26 @@ async def websocket_endpoint(websocket: WebSocket, facility_id: str = "global"):
 
     user = await _authenticate_ws_user(websocket)
     if not user:
-        await websocket.close(code=1008)
-        return
-
-    if not await _can_subscribe_facility(user, facility_id):
-        await websocket.close(code=1008)
-        return
-
-    await manager.connect(websocket, facility_id)
+        await websocket.accept()
+        try:
+            first_raw = await asyncio.wait_for(websocket.receive_text(), timeout=5.0)
+            if len(first_raw.encode("utf-8")) <= settings.WS_MAX_MESSAGE_BYTES:
+                first_data = json.loads(first_raw)
+                if isinstance(first_data, dict) and first_data.get("type") == "AUTH":
+                    user = await _resolve_token_user(str(first_data.get("token") or ""))
+        except Exception:
+            user = None
+        if not user or not await _can_subscribe_facility(user, facility_id):
+            await websocket.close(code=1008)
+            return
+        # Connection already accepted; register in manager without re-accepting
+        manager.active_connections.append(websocket)
+        manager.facility_channels.setdefault(facility_id, []).append(websocket)
+    else:
+        if not await _can_subscribe_facility(user, facility_id):
+            await websocket.close(code=1008)
+            return
+        await manager.connect(websocket, facility_id)
     twin_task = None
     msg_limiter = SlidingWindowRateLimiter(
         max_requests=settings.WS_RATE_LIMIT_MAX_MESSAGES,
@@ -187,6 +204,9 @@ async def websocket_endpoint(websocket: WebSocket, facility_id: str = "global"):
 
             elif msg_type == "PING":
                 await websocket.send_json({"type": "PONG"})
+
+            elif msg_type == "AUTH":
+                continue
 
             else:
                 await websocket.send_json({"type": "ACK", "message_type": str(msg_type)[:64]})

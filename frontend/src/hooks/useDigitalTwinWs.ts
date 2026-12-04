@@ -49,6 +49,10 @@ export function useDigitalTwinWs() {
 
         ws.onopen = () => {
           setIsConnected(true);
+          const token = sessionStorage.getItem('parkease-token');
+          if (token) {
+            ws.send(JSON.stringify({ type: 'AUTH', token }));
+          }
           // Send subscription message
           ws.send(JSON.stringify({
             type: 'SUBSCRIBE_DIGITAL_TWIN',
