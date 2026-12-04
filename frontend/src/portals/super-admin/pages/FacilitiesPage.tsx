@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Server, Eye, Pause, ShieldCheck, AlertTriangle, Map as MapIcon, List as ListIcon } from 'lucide-react';
 import { SAPageHeader } from '../components/SAPageHeader';
@@ -42,6 +42,9 @@ export function FacilitiesPage() {
     }
   };
 
+  const loadDataRef = useRef(loadData);
+  loadDataRef.current = loadData;
+
   useEffect(() => {
     loadData();
   }, [params]);
@@ -49,32 +52,51 @@ export function FacilitiesPage() {
   useEffect(() => {
     const wsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8000';
     const normalizedWsUrl = wsUrl.endsWith('/api/v1/ws') ? wsUrl.replace(/\/api\/v1\/ws$/, '') : wsUrl;
-    const ws = new WebSocket(`${normalizedWsUrl}/ws?facility_id=global`);
+    let ws: WebSocket | null = null;
+    let reconnectTimer: number | null = null;
+    let cancelled = false;
+    let attempt = 0;
 
-    ws.onopen = () => {
-      const token = sessionStorage.getItem('parkease-token');
-      if (token) {
-        ws.send(JSON.stringify({ type: 'AUTH', token }));
-      }
-    };
+    const connect = () => {
+      if (cancelled) return;
+      ws = new WebSocket(`${normalizedWsUrl}/ws?facility_id=global`);
 
-    ws.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        if (data.type === 'FACILITY_UPDATED') {
-          loadData();
+      ws.onopen = () => {
+        attempt = 0;
+        const token = sessionStorage.getItem('parkease-token');
+        if (token) {
+          ws?.send(JSON.stringify({ type: 'AUTH', token }));
         }
-      } catch (e) {
-        console.error('Failed to parse WebSocket message', e);
-      }
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type === 'FACILITY_UPDATED') {
+            loadDataRef.current();
+          }
+        } catch (e) {
+          console.error('Failed to parse WebSocket message', e);
+        }
+      };
+
+      ws.onclose = () => {
+        if (cancelled) return;
+        const delay = Math.min(30000, 1000 * Math.pow(2, attempt++));
+        reconnectTimer = window.setTimeout(connect, delay);
+      };
+
+      ws.onerror = (error) => {
+        console.warn('Super Admin Facilities WebSocket error:', error);
+      };
     };
 
-    ws.onerror = (error) => {
-      console.warn('Super Admin Facilities WebSocket error:', error);
-    };
+    connect();
 
     return () => {
-      ws.close();
+      cancelled = true;
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+      ws?.close();
     };
   }, []);
 

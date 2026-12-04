@@ -1,28 +1,29 @@
+import { lazy } from 'react';
 import { Route, Navigate } from 'react-router-dom';
 import { RoleProtectedRoute } from '../components/auth/RoleProtectedRoute';
-import AdminLayout from '../layouts/AdminLayout';
-import OnboardingWizard from '../portals/client-admin/pages/Onboarding/OnboardingWizard';
-import Dashboard from '../portals/client-admin/dashboard/Dashboard';
-import ParkingList from '../portals/client-admin/parking/ParkingList';
-import NewFacility from '../portals/client-admin/parking/NewFacility';
-import FacilityWorkspace from '../portals/client-admin/parking/FacilityWorkspace';
-import DigitalTwin from '../portals/client-admin/digitalTwin/DigitalTwin';
-import BookingList from '../portals/client-admin/bookings/BookingList';
-import WelcomePage from '../portals/client-admin/pages/Welcome/WelcomePage';
-import Users from '../portals/client-admin/users/Users';
-import EmployeeList from '../portals/client-admin/employees/EmployeeList';
-import AnalyticsDashboard from '../portals/client-admin/analytics/AnalyticsDashboard';
-import PredictionDashboard from '../portals/client-admin/ai/PredictionDashboard';
-import PricingRules from '../portals/client-admin/pricing/PricingRules';
-import Payments from '../portals/client-admin/payments/Payments';
-import NotificationCenter from '../portals/client-admin/notifications/NotificationCenter';
-import DailyReport from '../portals/client-admin/reports/DailyReport';
-import AccessLogs from '../portals/client-admin/security/AccessLogs';
-import General from '../portals/client-admin/settings/General';
-import Profile from '../portals/client-admin/profile/Profile';
-import Tickets from '../portals/client-admin/support/Tickets';
-import DeviceManager from '../portals/client-admin/devices/DeviceManager';
-import SubscriptionExpired from '../portals/client-admin/pages/SubscriptionExpired';
+
+const AdminLayout = lazy(() => import('../layouts/AdminLayout'));
+const Dashboard = lazy(() => import('../portals/client-admin/dashboard/Dashboard'));
+const ParkingList = lazy(() => import('../portals/client-admin/parking/ParkingList'));
+const NewFacility = lazy(() => import('../portals/client-admin/parking/NewFacility'));
+const FacilityWorkspace = lazy(() => import('../portals/client-admin/parking/FacilityWorkspace'));
+const DigitalTwin = lazy(() => import('../portals/client-admin/digitalTwin/DigitalTwin'));
+const BookingList = lazy(() => import('../portals/client-admin/bookings/BookingList'));
+const WelcomePage = lazy(() => import('../portals/client-admin/pages/Welcome/WelcomePage'));
+const Users = lazy(() => import('../portals/client-admin/users/Users'));
+const EmployeeList = lazy(() => import('../portals/client-admin/employees/EmployeeList'));
+const AnalyticsDashboard = lazy(() => import('../portals/client-admin/analytics/AnalyticsDashboard'));
+const PredictionDashboard = lazy(() => import('../portals/client-admin/ai/PredictionDashboard'));
+const PricingRules = lazy(() => import('../portals/client-admin/pricing/PricingRules'));
+const Payments = lazy(() => import('../portals/client-admin/payments/Payments'));
+const NotificationCenter = lazy(() => import('../portals/client-admin/notifications/NotificationCenter'));
+const DailyReport = lazy(() => import('../portals/client-admin/reports/DailyReport'));
+const AccessLogs = lazy(() => import('../portals/client-admin/security/AccessLogs'));
+const General = lazy(() => import('../portals/client-admin/settings/General'));
+const Profile = lazy(() => import('../portals/client-admin/profile/Profile'));
+const Tickets = lazy(() => import('../portals/client-admin/support/Tickets'));
+const DeviceManager = lazy(() => import('../portals/client-admin/devices/DeviceManager'));
+const SubscriptionExpired = lazy(() => import('../portals/client-admin/pages/SubscriptionExpired'));
 
 export const adminRoutes = (
   <Route path="/admin" element={

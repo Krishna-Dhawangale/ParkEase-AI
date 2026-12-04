@@ -1,21 +1,25 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Card } from '../../../components/ui/Card';
-import { 
-  Calendar, Clock, Car, ChevronRight, Download, MapPin, 
+import {
+  Calendar, Clock, Car, ChevronRight, Download, MapPin,
   Receipt, ShieldCheck, QrCode, Phone, AlertCircle, HelpCircle, Navigation,
   Box, X, Star, Zap, Check, Loader2, Timer, Wifi, WifiOff, Battery, Activity,
-  ZoomIn, ZoomOut, RotateCcw, Maximize2, Eye, Compass, Radio, Layers, User, Hash
+  ZoomIn, ZoomOut, RotateCcw, Maximize2, Eye, Compass, Radio, Layers, User, Hash, CreditCard
 } from 'lucide-react';
 import { Badge } from '../../../components/ui/Badge';
 import { Button } from '../../../components/ui/Button';
 import { QRCodeSVG } from 'qrcode.react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BookingService } from '../../../services/booking.service';
+import { PaymentService, ensureRazorpayLoaded } from '../../../services/payment.service';
 import { SlotService } from '../../../services/slot.service';
 import { useCountdown } from '../../../hooks/useCountdown';
 import { useDigitalTwinWs } from '../../../hooks/useDigitalTwinWs';
-import type { Booking, MyBookingsData, DigitalTwinState } from '../../../types/models';
+import { CustomerDigitalTwin } from '../../../components/parking/CustomerDigitalTwin';
+import { LiveTwoStageNavigation } from '../../../components/navigation/LiveTwoStageNavigation';
+import type { Booking, MyBookingsData, DigitalTwinState, SlotWithAvailability } from '../../../types/models';
 
 // --- Countdown Badge Component ---
 function CountdownBadge({ endTime, onExpire }: { endTime: string; onExpire?: () => void }) {
@@ -65,14 +69,24 @@ function DigitalTwinModal({
   const [selectedSlotDetails, setSelectedSlotDetails] = useState<any | null>(null);
   const [isSimulatingArrival, setIsSimulatingArrival] = useState(false);
   const [isNavigating, setIsNavigating] = useState(false);
+  const [facilitySlots, setFacilitySlots] = useState<SlotWithAvailability[]>([]);
+  const [hasCustomTwin, setHasCustomTwin] = useState<boolean | null>(null);
 
-  // Load initial state via REST, then subscribe to WebSocket
+  // Load initial state + facility slots for custom 3D twin
   useEffect(() => {
     const init = async () => {
       try {
         if (booking.slotId) {
           const state = await SlotService.getSlotTwin(booking.slotId, booking.id);
           setInitialState(state);
+        }
+        if (booking.facilityId) {
+          const fetched = await SlotService.getAvailableSlots({
+            facility_id: booking.facilityId,
+            start_time: booking.startTime || new Date().toISOString(),
+            end_time: booking.endTime || new Date(Date.now() + 2 * 3600 * 1000).toISOString(),
+          });
+          setFacilitySlots(fetched);
         }
       } catch (err) {
         console.error('Failed to load Digital Twin state:', err);
@@ -120,13 +134,13 @@ function DigitalTwinModal({
     setZoomLevel(prev => Math.min(Math.max(0.75, prev + delta), 1.6));
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 md:p-4 bg-black/80 backdrop-blur-md">
+  const modalContent = (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-2 md:p-6 bg-black/80 backdrop-blur-md">
       <motion.div
         initial={{ opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.96 }}
-        className="w-full h-full max-w-[1700px] max-h-[96vh] bg-[#0c0e12] rounded-none md:rounded-3xl border border-gray-800 shadow-2xl flex flex-col overflow-hidden text-white font-sans"
+        className="w-full h-full max-w-[1560px] max-h-[94vh] bg-[#0c0e12] rounded-2xl md:rounded-3xl border border-gray-800 shadow-2xl flex flex-col overflow-hidden text-white font-sans"
       >
         {/* Top Header Bar */}
         <div className="px-6 py-4 border-b border-gray-800/80 bg-gray-950/90 flex flex-wrap items-center justify-between gap-4 shrink-0">
@@ -148,21 +162,23 @@ function DigitalTwinModal({
           </div>
 
           <div className="flex items-center gap-3">
-            {/* View 3D/2D Toggle */}
-            <div className="bg-gray-900 border border-gray-800 p-1 rounded-xl flex items-center gap-1 text-xs">
-              <button
-                onClick={() => setViewMode('3D')}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-all ${viewMode === '3D' ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm' : 'text-gray-400 hover:text-white'}`}
-              >
-                3D View
-              </button>
-              <button
-                onClick={() => setViewMode('2D')}
-                className={`px-3 py-1.5 rounded-lg font-bold transition-all ${viewMode === '2D' ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm' : 'text-gray-400 hover:text-white'}`}
-              >
-                2D Floor Plan
-              </button>
-            </div>
+            {/* View 3D/2D Toggle (only for legacy grid fallback) */}
+            {hasCustomTwin === false && (
+              <div className="bg-gray-900 border border-gray-800 p-1 rounded-xl flex items-center gap-1 text-xs">
+                <button
+                  onClick={() => setViewMode('3D')}
+                  className={`px-3 py-1.5 rounded-lg font-bold transition-all ${viewMode === '3D' ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm' : 'text-gray-400 hover:text-white'}`}
+                >
+                  3D View
+                </button>
+                <button
+                  onClick={() => setViewMode('2D')}
+                  className={`px-3 py-1.5 rounded-lg font-bold transition-all ${viewMode === '2D' ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm' : 'text-gray-400 hover:text-white'}`}
+                >
+                  2D Floor Plan
+                </button>
+              </div>
+            )}
 
             {/* Close Button */}
             <button
@@ -212,7 +228,23 @@ function DigitalTwinModal({
         {/* Main Body Grid Layout */}
         <div className="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
           
-          {/* Main 3D Grid Canvas Viewport */}
+          {/* Main 2-Stage Navigation Viewport (GPS Outdoor Map -> Indoor 3D Digital Twin) */}
+          {booking.facilityId ? (
+            <div className="flex-1 bg-[#0c0e12] overflow-y-auto p-4" data-lenis-prevent="true">
+              <LiveTwoStageNavigation
+                facilityId={booking.facilityId}
+                facilityName={booking.facilityName}
+                slotId={booking.slotId || booking.slotName || null}
+                slotName={booking.slotName}
+                floorName={booking.floorName}
+                bookingId={booking.id}
+                slots={facilitySlots}
+                onHasTwin={setHasCustomTwin}
+                defaultStage="outdoor"
+                darkSurface
+              />
+            </div>
+          ) : (
           <div className="flex-1 relative bg-[#090b0e] overflow-hidden flex items-center justify-center p-6 select-none">
             {/* Ambient Lighting & Grid Layer */}
             <div className="absolute inset-0 opacity-25 pointer-events-none">
@@ -332,6 +364,7 @@ function DigitalTwinModal({
               ))}
             </div>
           </div>
+          )}
 
           {/* Right Control & Telemetry Panel */}
           <div className="w-full lg:w-96 bg-gray-950 border-t lg:border-t-0 lg:border-l border-gray-800 p-6 flex flex-col space-y-6 overflow-y-auto shrink-0">
@@ -454,6 +487,8 @@ function DigitalTwinModal({
       </motion.div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }
 
 // --- Main MyBookings Page ---
@@ -469,6 +504,7 @@ export function MyBookings() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(navState.selectBookingId || null);
+  const [payingBookingId, setPayingBookingId] = useState<string | null>(null);
 
   // Fetch bookings from API
   const fetchBookings = useCallback(async () => {
@@ -492,6 +528,81 @@ export function MyBookings() {
   useEffect(() => {
     fetchBookings();
   }, []);
+
+  // Poll every 10s while PENDING_PAYMENT, ACTIVE, or OVERSTAYING bookings exist (TTL + live overstay updates)
+  useEffect(() => {
+    const hasLive = bookingsData.active.some(
+      (b) => b.status === 'PENDING_PAYMENT' || b.status === 'ACTIVE' || b.status === 'OVERSTAYING'
+    );
+    if (!hasLive) return;
+    const timer = window.setInterval(() => {
+      fetchBookings();
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [bookingsData.active, fetchBookings]);
+
+  const startRazorpayFlow = async (booking: Booking, kind: 'initial' | 'overstay') => {
+    if (payingBookingId) return;
+    setPayingBookingId(booking.id);
+    setError(null);
+    try {
+      const order =
+        kind === 'overstay'
+          ? await PaymentService.createOverstayOrder(booking.id)
+          : await PaymentService.createOrder(booking.id);
+      await ensureRazorpayLoaded();
+      if (typeof (window as any).Razorpay === 'undefined') {
+        throw new Error('Razorpay payment window failed to load. Refresh and try again.');
+      }
+      const rzp = new (window as any).Razorpay({
+        key: order.key,
+        amount: order.amount,
+        currency: order.currency,
+        name: order.name || 'ParkEase AI',
+        description: order.description || `Slot ${booking.slotName || ''}`,
+        order_id: order.order_id,
+        handler: async (response: any) => {
+          try {
+            const payload = {
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_signature: response.razorpay_signature,
+            };
+            if (kind === 'overstay') {
+              await PaymentService.verifyOverstayPayment(payload);
+            } else {
+              await PaymentService.verifyPayment(payload);
+            }
+            await fetchBookings();
+          } catch (err: any) {
+            setError(err?.message || 'Payment verification failed');
+          } finally {
+            setPayingBookingId(null);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setPayingBookingId(null);
+            fetchBookings();
+          },
+        },
+        theme: { color: '#000000' },
+      });
+      rzp.on('payment.failed', (resp: any) => {
+        setPayingBookingId(null);
+        setError(resp?.error?.description || 'Payment failed');
+        fetchBookings();
+      });
+      rzp.open();
+    } catch (err: any) {
+      setPayingBookingId(null);
+      setError(err?.message || 'Unable to start payment');
+      fetchBookings();
+    }
+  };
+
+  const handleResumePayment = (booking: Booking) => startRazorpayFlow(booking, 'initial');
+  const handlePayOverstay = (booking: Booking) => startRazorpayFlow(booking, 'overstay');
 
   // Get bookings for current tab
   const filteredBookings = bookingsData[activeTab.toLowerCase() as keyof MyBookingsData] || [];
@@ -665,21 +776,34 @@ Thank you for parking with ParkEase AI!
                             <h3 className="font-bold text-gray-900 text-base md:text-lg truncate">{booking.facilityName}</h3>
                           </div>
                           <div className="flex items-center gap-2">
-                            {/* Countdown for active bookings */}
-                            {booking.isActive && activeTab === 'Active' && (
+                            {/* Show 2-minute payment expiry countdown for PENDING_PAYMENT, else session countdown */}
+                            {booking.status === 'PENDING_PAYMENT' && booking.paymentExpiresAt && activeTab === 'Active' ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700 border border-amber-200">
+                                Pay in <CountdownBadge endTime={booking.paymentExpiresAt} onExpire={handleCountdownExpire} />
+                              </span>
+                            ) : booking.status === 'OVERSTAYING' && activeTab === 'Active' ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700 border border-red-200">
+                                +{booking.overstayMinutes ?? 0}m overstay
+                              </span>
+                            ) : booking.isActive && activeTab === 'Active' ? (
                               <CountdownBadge endTime={booking.endTime} onExpire={handleCountdownExpire} />
-                            )}
+                            ) : null}
                             <Badge 
-                              variant={booking.status === 'COMPLETED' ? 'success' : booking.status === 'CANCELLED' ? 'error' : 'default'} 
+                              variant={booking.status === 'COMPLETED' ? 'success' : booking.status === 'CANCELLED' || booking.status === 'OVERSTAYING' ? 'error' : 'default'} 
                               className={`text-xs px-2.5 py-0.5 border-none font-semibold ${
                                 booking.status === 'COMPLETED' ? 'bg-emerald-50 text-emerald-700' :
                                 booking.status === 'CANCELLED' ? 'bg-red-50 text-red-700' :
-                                booking.status === 'CONFIRMED' ? 'bg-blue-50 text-blue-700' :
+                                booking.status === 'OVERSTAYING' ? 'bg-red-100 text-red-700' :
+                                booking.status === 'CONFIRMED' ? 'bg-emerald-50 text-emerald-700' :
                                 booking.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700' :
                                 'bg-amber-50 text-amber-700'
                               }`}
                             >
-                              {booking.status}
+                              {booking.status === 'CANCELLED' && booking.cancellationReason === 'Payment TTL expired'
+                                ? 'PAYMENT FAILED (EXPIRED)'
+                                : booking.status === 'PENDING_PAYMENT'
+                                  ? 'PENDING PAYMENT'
+                                  : booking.status}
                             </Badge>
                           </div>
                         </div>
@@ -707,8 +831,26 @@ Thank you for parking with ParkEase AI!
                             {booking.vehiclePlate}
                           </div>
                           <div className="flex items-center gap-3">
-                            {/* Digital Twin button — ONLY for active bookings */}
-                            {booking.isActive && (
+                            {/* Complete Payment / Pay Overstay Fee / Digital Twin button directly on card */}
+                            {booking.status === 'PENDING_PAYMENT' ? (
+                              <button
+                                onClick={(e) => { e.stopPropagation(); handleResumePayment(booking); }}
+                                disabled={payingBookingId === booking.id}
+                                className="bg-black hover:bg-gray-800 disabled:opacity-50 text-white font-bold text-[11px] px-3.5 py-1.5 rounded-xl shadow-md active:scale-95 transition-all flex items-center gap-1.5"
+                              >
+                                <CreditCard className="w-3.5 h-3.5" />
+                                {payingBookingId === booking.id ? 'Opening...' : `Pay ₹${booking.totalAmount.toFixed(0)} Now`}
+                              </button>
+                            ) : booking.paymentDue && (booking.overstayDueAmount ?? 0) > 0 ? (
+                              <button
+                                onClick={(e) => { e.stopPropagation(); handlePayOverstay(booking); }}
+                                disabled={payingBookingId === booking.id}
+                                className="bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-bold text-[11px] px-3.5 py-1.5 rounded-xl shadow-md active:scale-95 transition-all flex items-center gap-1.5"
+                              >
+                                <CreditCard className="w-3.5 h-3.5" />
+                                {payingBookingId === booking.id ? 'Opening...' : `Pay Extra ₹${(booking.overstayDueAmount ?? 0).toFixed(0)}`}
+                              </button>
+                            ) : booking.isActive && (booking.status === 'CONFIRMED' || booking.status === 'ACTIVE') ? (
                               <button
                                 onClick={(e) => { e.stopPropagation(); handleOpenTwin(booking); }}
                                 className="relative group overflow-hidden bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white font-bold text-[11px] px-3.5 py-1.5 rounded-xl shadow-md hover:shadow-emerald-500/30 active:scale-95 transition-all flex items-center gap-2 border border-emerald-400/30"
@@ -720,7 +862,7 @@ Thank you for parking with ParkEase AI!
                                 <Box className="w-3.5 h-3.5 text-emerald-100 group-hover:rotate-12 transition-transform" />
                                 <span className="tracking-wide">View Digital Twin</span>
                               </button>
-                            )}
+                            ) : null}
                             <div className="flex items-center gap-1 text-gray-900 font-bold text-base">
                               ₹{booking.totalAmount.toFixed(2)}
                               <ChevronRight className={`w-4 h-4 text-gray-400 transition-transform ${isSelected ? 'rotate-90 text-black' : ''}`} />
@@ -746,7 +888,7 @@ Thank you for parking with ParkEase AI!
                     ? 'bg-gradient-to-r from-emerald-500 to-teal-500' 
                     : selectedBooking.status === 'COMPLETED' 
                     ? 'bg-gradient-to-r from-gray-700 to-gray-800'
-                    : selectedBooking.status === 'CANCELLED'
+                    : selectedBooking.status === 'CANCELLED' || selectedBooking.status === 'OVERSTAYING'
                     ? 'bg-gradient-to-r from-red-500 to-red-600'
                     : 'bg-gradient-to-r from-amber-500 to-orange-500'
                 } text-white`}>
@@ -756,7 +898,9 @@ Thank you for parking with ParkEase AI!
                       <h3 className="font-black text-lg leading-tight mt-0.5">{selectedBooking.facilityName}</h3>
                     </div>
                     <Badge className="text-xs border-none font-bold px-3 py-1 bg-white/20 text-white backdrop-blur-sm">
-                      {selectedBooking.status}
+                      {selectedBooking.status === 'CANCELLED' && selectedBooking.cancellationReason === 'Payment TTL expired'
+                        ? 'PAYMENT FAILED'
+                        : selectedBooking.status}
                     </Badge>
                   </div>
                 </div>
@@ -764,9 +908,14 @@ Thank you for parking with ParkEase AI!
                 <div className="p-6 space-y-5">
 
 
-                  {/* QR Code + OTP Section */}
-                  {(selectedBooking.qrCodeToken || selectedBooking.gateOtp) && (() => {
-                    const isExpired = new Date(selectedBooking.endTime) < new Date();
+                  {/* QR Code + Two-OTP Section (Entry OTP -> Check-in -> Exit OTP) */}
+                  {(selectedBooking.qrCodeToken || selectedBooking.gateOtp || selectedBooking.exitOtp) && (() => {
+                    const isExpired =
+                      selectedBooking.status !== 'ACTIVE' &&
+                      selectedBooking.status !== 'OVERSTAYING' &&
+                      selectedBooking.status !== 'COMPLETED' &&
+                      new Date(selectedBooking.endTime) < new Date();
+                    const isCheckedIn = Boolean(selectedBooking.checkInTime) || selectedBooking.status === 'ACTIVE' || selectedBooking.status === 'OVERSTAYING' || selectedBooking.status === 'COMPLETED';
                     return (
                     <div className={`relative rounded-2xl p-5 border space-y-4 ${isExpired ? 'bg-gray-100 border-gray-200' : 'bg-gray-50/80 border-gray-200/60'}`}>
                       {isExpired && (
@@ -790,7 +939,8 @@ Thank you for parking with ParkEase AI!
                               `Vehicle: ${selectedBooking.vehiclePlate}`,
                               selectedBooking.vehicleModel ? `Model: ${selectedBooking.vehicleModel}${selectedBooking.vehicleColor ? ' | ' + selectedBooking.vehicleColor : ''}` : '',
                               `Slot: ${selectedBooking.slotName || 'N/A'}`,
-                              selectedBooking.gateOtp ? `OTP: ${selectedBooking.gateOtp}` : '',
+                              selectedBooking.gateOtp ? `ENTRY OTP: ${selectedBooking.gateOtp}` : '',
+                              selectedBooking.exitOtp ? `EXIT OTP: ${selectedBooking.exitOtp}` : '',
                               `ID: ${selectedBooking.id}`,
                             ].filter(Boolean).join('\n')} 
                             size={130}
@@ -804,24 +954,77 @@ Thank you for parking with ParkEase AI!
                             <span>Gate Scanner Pass</span>
                           </div>
                           <p className="text-[10px] font-mono font-bold text-gray-400 break-all">{selectedBooking.id}</p>
-                          <p className="text-[10px] text-gray-500">Scan at entrance/exit barrier</p>
+                          <p className="text-[10px] text-gray-500">
+                            {isCheckedIn ? 'Checked in — use Exit OTP to leave' : 'Enter Entry OTP at arrival barrier'}
+                          </p>
                         </div>
                       </div>
 
-                      {/* Gate OTP */}
+                      {/* 1. Entry Gate OTP */}
                       {selectedBooking.gateOtp && (
                         <div className="pt-3 border-t border-gray-200">
-                          <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                            <Hash className="w-3 h-3" /> Gate Verification OTP
-                          </p>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center justify-between mb-2">
+                            <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider flex items-center gap-1.5">
+                              <Hash className="w-3 h-3" /> Entry Gate OTP
+                            </p>
+                            {isCheckedIn && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-200 text-gray-600">
+                                USED ON ENTRY
+                              </span>
+                            )}
+                          </div>
+                          <div className={`flex items-center gap-2 ${isCheckedIn ? 'opacity-45' : ''}`}>
                             {selectedBooking.gateOtp.split('').map((digit: string, i: number) => (
                               <div key={i} className="w-11 h-14 bg-black text-white rounded-xl flex items-center justify-center text-2xl font-black shadow-sm">
                                 {digit}
                               </div>
                             ))}
                             <div className="ml-3 text-[10px] text-gray-400 leading-tight">
-                              Share this OTP<br/>with gate security
+                              {isCheckedIn ? (
+                                <>Entry completed.<br/>Use Exit OTP below.</>
+                              ) : (
+                                <>Type on keypad<br/>to enter gate</>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* 2. Exit Gate OTP (unlocked after check-in) */}
+                      {selectedBooking.exitOtp && (
+                        <div className="pt-3 border-t border-gray-200">
+                          <div className="flex items-center justify-between mb-2">
+                            <p className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider flex items-center gap-1.5">
+                              <Hash className="w-3 h-3" /> Exit Gate OTP
+                            </p>
+                            {selectedBooking.status === 'COMPLETED' ? (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-200 text-gray-600">
+                                USED ON EXIT
+                              </span>
+                            ) : selectedBooking.paymentDue && (selectedBooking.overstayDueAmount ?? 0) > 0 ? (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700">
+                                PAY EXTRA CHARGES FIRST
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+                                READY FOR EXIT
+                              </span>
+                            )}
+                          </div>
+                          <div className={`flex items-center gap-2 ${selectedBooking.status === 'COMPLETED' ? 'opacity-45' : ''}`}>
+                            {selectedBooking.exitOtp.split('').map((digit: string, i: number) => (
+                              <div key={i} className="w-11 h-14 bg-emerald-600 text-white rounded-xl flex items-center justify-center text-2xl font-black shadow-sm">
+                                {digit}
+                              </div>
+                            ))}
+                            <div className="ml-3 text-[10px] text-gray-500 leading-tight">
+                              {selectedBooking.status === 'COMPLETED' ? (
+                                <>Gate exited<br/>session closed</>
+                              ) : selectedBooking.paymentDue && (selectedBooking.overstayDueAmount ?? 0) > 0 ? (
+                                <>Pay overstay fee below<br/>then type Exit OTP</>
+                              ) : (
+                                <>Type on exit keypad<br/>to open exit gate</>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -896,8 +1099,20 @@ Thank you for parking with ParkEase AI!
                           {selectedBooking.floorName && `${selectedBooking.floorName} • `}{selectedBooking.slotName || 'N/A'}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between py-3 bg-emerald-50/50 px-3 rounded-xl mt-1">
-                        <span className="font-bold text-gray-900">Total Paid</span>
+                      <div className={`flex items-center justify-between py-3 px-3 rounded-xl mt-1 ${
+                        selectedBooking.status === 'PENDING_PAYMENT'
+                          ? 'bg-amber-50 border border-amber-200'
+                          : selectedBooking.status === 'CANCELLED'
+                            ? 'bg-red-50 border border-red-100'
+                            : 'bg-emerald-50/50'
+                      }`}>
+                        <span className="font-bold text-gray-900">
+                          {selectedBooking.status === 'PENDING_PAYMENT'
+                            ? 'Amount Due'
+                            : selectedBooking.status === 'CANCELLED' && selectedBooking.cancellationReason === 'Payment TTL expired'
+                              ? 'Payment Failed'
+                              : 'Total Paid'}
+                        </span>
                         <span className="font-black text-gray-900 text-lg">₹{selectedBooking.totalAmount.toFixed(2)}</span>
                       </div>
                     </div>
@@ -905,8 +1120,76 @@ Thank you for parking with ParkEase AI!
 
                 {/* Action Buttons */}
                 <div className="space-y-2.5 pt-2">
-                  {/* Digital Twin — hero CTA for active bookings */}
-                  {selectedBooking.isActive && (
+                  {/* Pending Payment: prominent timer + Pay Now CTA */}
+                  {selectedBooking.status === 'PENDING_PAYMENT' && (
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 space-y-3">
+                      <div className="flex items-center justify-between text-xs font-semibold text-amber-800">
+                        <span className="flex items-center gap-1.5">
+                          <Timer className="w-4 h-4 text-amber-600" />
+                          Complete payment within 2 mins
+                        </span>
+                        {selectedBooking.paymentExpiresAt && (
+                          <CountdownBadge endTime={selectedBooking.paymentExpiresAt} onExpire={handleCountdownExpire} />
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleResumePayment(selectedBooking)}
+                        disabled={payingBookingId === selectedBooking.id}
+                        className="w-full bg-black text-white font-extrabold py-3 px-4 rounded-xl text-xs md:text-sm hover:bg-gray-800 disabled:opacity-50 transition-all flex items-center justify-center gap-2 shadow-md"
+                      >
+                        <CreditCard className="w-4 h-4" />
+                        {payingBookingId === selectedBooking.id
+                          ? 'Opening Payment...'
+                          : `Complete Payment (₹${selectedBooking.totalAmount.toFixed(2)})`}
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Overstay Extra Charges Due -> must pay before exit gate opens */}
+                  {selectedBooking.paymentDue && (selectedBooking.overstayDueAmount ?? 0) > 0 && (
+                    <div className="rounded-2xl border border-red-200 bg-red-50 p-3.5 space-y-3">
+                      <div className="flex items-start justify-between gap-2 text-xs text-red-800">
+                        <span className="font-bold flex items-center gap-1.5">
+                          <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
+                          Overstay Extra Charge Due
+                        </span>
+                        <span className="font-black text-sm">₹{(selectedBooking.overstayDueAmount ?? 0).toFixed(2)}</span>
+                      </div>
+                      <p className="text-[11px] text-red-700 leading-relaxed">
+                        Exceeded grace period by <strong>{selectedBooking.overstayMinutes ?? 0} mins</strong>. Pay extra charges to unlock the exit gate with Exit OTP <strong>{selectedBooking.exitOtp}</strong>.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => handlePayOverstay(selectedBooking)}
+                        disabled={payingBookingId === selectedBooking.id}
+                        className="w-full bg-red-600 text-white font-extrabold py-3 px-4 rounded-xl text-xs md:text-sm hover:bg-red-700 disabled:opacity-50 transition-all flex items-center justify-center gap-2 shadow-md"
+                      >
+                        <CreditCard className="w-4 h-4" />
+                        {payingBookingId === selectedBooking.id
+                          ? 'Opening Payment...'
+                          : `Pay Extra Charges (₹${(selectedBooking.overstayDueAmount ?? 0).toFixed(2)})`}
+                      </button>
+                    </div>
+                  )}
+
+                  {!selectedBooking.paymentDue && (selectedBooking.overstayPaidAmount ?? 0) > 0 && selectedBooking.status !== 'COMPLETED' && (
+                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 font-semibold flex items-center gap-2">
+                      <Check className="w-4 h-4 shrink-0 text-emerald-600" />
+                      <span>Extra charges paid (₹{(selectedBooking.overstayPaidAmount ?? 0).toFixed(2)}). Enter Exit OTP <strong>{selectedBooking.exitOtp}</strong> at the gate to exit.</span>
+                    </div>
+                  )}
+
+                  {/* Payment Failed notice */}
+                  {selectedBooking.status === 'CANCELLED' && selectedBooking.cancellationReason === 'Payment TTL expired' && (
+                    <div className="rounded-2xl border border-red-200 bg-red-50 p-3 text-xs text-red-700 font-medium flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
+                      <span>Payment failed because the 2-minute window expired. This slot is free again.</span>
+                    </div>
+                  )}
+
+                  {/* Digital Twin — ONLY for paid active bookings (CONFIRMED / ACTIVE) */}
+                  {selectedBooking.isActive && (selectedBooking.status === 'CONFIRMED' || selectedBooking.status === 'ACTIVE') && (
                     <button
                       onClick={() => handleOpenTwin(selectedBooking)}
                       className="relative group overflow-hidden w-full bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-white font-extrabold py-3.5 px-5 rounded-2xl text-xs md:text-sm hover:from-emerald-500 hover:to-cyan-500 active:scale-[0.98] transition-all flex items-center justify-between shadow-xl shadow-emerald-500/25 border border-emerald-400/30 ring-2 ring-emerald-500/20"
@@ -937,12 +1220,14 @@ Thank you for parking with ParkEase AI!
                     </button>
                   )}
 
-                  <button
-                    onClick={() => handleDownloadReceipt(selectedBooking)}
-                    className="w-full bg-black text-white font-semibold py-2.5 px-4 rounded-xl text-xs md:text-sm hover:bg-gray-800 active:scale-[0.98] transition-all flex items-center justify-center gap-2 shadow-sm"
-                  >
-                    <Download className="w-4 h-4" /> Download Tax Receipt
-                  </button>
+                  {(selectedBooking.status === 'CONFIRMED' || selectedBooking.status === 'ACTIVE' || selectedBooking.status === 'COMPLETED') && (
+                    <button
+                      onClick={() => handleDownloadReceipt(selectedBooking)}
+                      className="w-full bg-black text-white font-semibold py-2.5 px-4 rounded-xl text-xs md:text-sm hover:bg-gray-800 active:scale-[0.98] transition-all flex items-center justify-center gap-2 shadow-sm"
+                    >
+                      <Download className="w-4 h-4" /> Download Tax Receipt
+                    </button>
+                  )}
 
                   <div className="grid grid-cols-2 gap-2">
                     <button

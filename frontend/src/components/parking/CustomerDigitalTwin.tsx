@@ -157,7 +157,7 @@ export function CustomerDigitalTwin({
 
     const sockets: WebSocket[] = [];
     const wsUrl = import.meta.env.VITE_WS_URL || 'ws://localhost:8000';
-    let pendingOverrides: Record<string, { status: string; isBookable: boolean }> = {};
+    let pendingOverrides: Record<string, Partial<SlotWithAvailability>> = {};
     let wsFlushRafId = 0;
 
     const flushPendingOverrides = () => {
@@ -168,7 +168,7 @@ export function CustomerDigitalTwin({
       setLiveSlotOverrides((prev) => ({ ...prev, ...batch }));
     };
 
-    const queueSlotOverride = (slotId: string, override: { status: string; isBookable: boolean }) => {
+    const queueSlotOverride = (slotId: string, override: Partial<SlotWithAvailability>) => {
       pendingOverrides[slotId] = override;
       if (!wsFlushRafId) {
         wsFlushRafId = requestAnimationFrame(flushPendingOverrides);

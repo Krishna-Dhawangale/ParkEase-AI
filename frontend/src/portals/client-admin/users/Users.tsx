@@ -112,7 +112,7 @@ const Users = () => {
       const matchTier = filterTier === 'All' || c.tier === filterTier;
       return matchSearch && matchTier;
     });
-  }, [search, filterTier]);
+  }, [customers, search, filterTier]);
 
   const totalPages = Math.ceil(filtered.length / perPage);
   const paginated = filtered.slice((page - 1) * perPage, page * perPage);

@@ -782,9 +782,11 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
     showToast('Layout saved successfully!');
   };
 
-  const visibleObjects = activeFloor.objects
-    .filter((item) => !hiddenLayers.includes(item.layer) && !item.hidden)
-    .sort((a, b) => a.zIndex - b.zIndex);
+  const visibleObjects = useMemo(() => {
+    return activeFloor.objects
+      .filter((item) => !hiddenLayers.includes(item.layer) && !item.hidden)
+      .sort((a, b) => a.zIndex - b.zIndex);
+  }, [activeFloor.objects, hiddenLayers]);
 
     const renderedObjects = useMemo(() => {
     return visibleObjects.map((item) => {
@@ -1009,7 +1011,7 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
             }
             if (!targetFacilityId) {
               try {
-                const res = await ApiClient.get('/facilities');
+                const res = await ApiClient.get<Array<{ id: string }>>('/facilities');
                 if (res && res.length > 0) targetFacilityId = res[0].id;
               } catch (e) {}
             }

@@ -276,7 +276,7 @@ export default function FacilityWorkspace() {
                        </div>
                        <div>
                          <dt className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Capacity</dt>
-                         <dd className="text-sm text-slate-900 dark:text-white">{facility.totalCapacity} slots across {facility.floors?.length || 0} floors</dd>
+                         <dd className="text-sm text-slate-900 dark:text-white">{facility.totalCapacity} slots across {Array.isArray(facility.floors) ? (facility.floors as any[]).length : Number(facility.floors || 0) || 0} floors</dd>
                        </div>
                        <div className="col-span-2">
                          <dt className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Description</dt>

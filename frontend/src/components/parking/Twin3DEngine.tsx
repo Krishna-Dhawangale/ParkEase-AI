@@ -111,6 +111,7 @@ export function Twin3DEngine({
     floorGroups: THREE.Group[];
     routeGroup: THREE.Group;
     slotMeshes: THREE.Mesh[];
+    chevronMeshes: THREE.Mesh[];
     routeOrbs: THREE.Mesh[];
     routeTexture: THREE.CanvasTexture | null;
     routeCurve: THREE.CatmullRomCurve3 | null;
@@ -159,7 +160,8 @@ export function Twin3DEngine({
     const camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 220);
 
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const dprCap = ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4 ? 1.5 : 2;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
     renderer.setSize(w, h, false);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -226,6 +228,7 @@ export function Twin3DEngine({
       floorGroups: [],
       routeGroup,
       slotMeshes: [],
+      chevronMeshes: [],
       routeOrbs: [],
       routeTexture: null,
       routeCurve: null,
@@ -500,14 +503,12 @@ export function Twin3DEngine({
 
       // Pulse animated directional chevrons along multi-floor ramps
       if (!reduceMotionQuery.matches) {
-        refState.spiralGroup.traverse((obj) => {
-          if (obj.name === 'rampChevron') {
-            const mesh = obj as THREE.Mesh;
-            const mat = mesh.material as THREE.MeshBasicMaterial;
-            const wave = (Math.sin(animTime * 5.2 - (mesh.userData.chevIdx || 0) * 0.7) + 1) * 0.5;
-            mat.color.setHex(wave > 0.6 ? 0xffffff : 0x38bdf8);
-          }
-        });
+        for (let ci = 0; ci < refState.chevronMeshes.length; ci++) {
+          const mesh = refState.chevronMeshes[ci];
+          const mat = mesh.material as THREE.MeshBasicMaterial;
+          const wave = (Math.sin(animTime * 5.2 - (mesh.userData.chevIdx || 0) * 0.7) + 1) * 0.5;
+          mat.color.setHex(wave > 0.6 ? 0xffffff : 0x38bdf8);
+        }
       }
 
       if (propsRef.current.chaseCam) {
@@ -661,6 +662,7 @@ export function Twin3DEngine({
     }
     refs.floorGroups = [];
     refs.slotMeshes = [];
+    refs.chevronMeshes = [];
     refs.routeOrbs = [];
     refs.routeCurve = null;
     refs.routeTargetFloorIdx = -1;
@@ -812,7 +814,7 @@ export function Twin3DEngine({
           }
 
           const isMaintenance = liveSlot ? liveSlot.status === 'MAINTENANCE' : item.status === 'maintenance';
-          const isBookedOnly = liveSlot ? !liveSlot.isBookable && liveSlot.status === 'BOOKED' : item.status === 'reserved';
+          const isBookedOnly = liveSlot ? !liveSlot.isBookable && String(liveSlot.status) === 'BOOKED' : item.status === 'reserved';
           const isOccupied = liveSlot
             ? !liveSlot.isBookable && liveSlot.status !== 'MAINTENANCE' && !isBookedOnly
             : item.status === 'occupied';
@@ -1398,6 +1400,12 @@ export function Twin3DEngine({
         }
       }
     }
+
+    refs.spiralGroup.traverse((obj) => {
+      if (obj.name === 'rampChevron') {
+        refs.chevronMeshes.push(obj as THREE.Mesh);
+      }
+    });
   }, [project, facilityId, slots, selectedSlotId, activeFloorIndex, stackedFloors, visionConeOn, selectedBadgeLabel]);
 
   return (

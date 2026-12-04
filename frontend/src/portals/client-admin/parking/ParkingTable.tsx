@@ -279,13 +279,13 @@ const ParkingTable = ({
               {paginatedData.map((zone) => {
                 const occupancy = Math.round((zone.occupiedSlots / zone.totalSlots) * 100);
                 return (
-                  <motion.tr key={zone.id} layout className="transition hover:bg-slate-50 dark:hover:bg-slate-900/70">
+                  <tr key={zone.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-900/70">
                     <td className="px-5 py-4">
                       <input aria-label={`Select ${zone.name}`} type="checkbox" checked={selectedIds.includes(zone.id)} onChange={() => toggleRow(zone.id)} className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
                     </td>
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
-                        <img src={zone.imageUrl} alt="" className="h-11 w-14 rounded-lg object-cover" />
+                        <img src={zone.imageUrl} alt="" width={56} height={44} loading="lazy" decoding="async" className="h-11 w-14 rounded-lg object-cover" />
                         <div>
                           <button type="button" onClick={() => onView(zone)} className="font-bold text-slate-900 transition hover:text-brand-700 dark:text-white dark:hover:text-brand-300">{zone.name}</button>
                           <p className="text-xs text-slate-500">{zone.id} · {zone.type} · {zone.manager}</p>
@@ -328,7 +328,7 @@ const ParkingTable = ({
                         </DropdownMenu.Portal>
                       </DropdownMenu.Root>
                     </td>
-                  </motion.tr>
+                  </tr>
                 );
               })}
             </tbody>
@@ -342,7 +342,7 @@ const ParkingTable = ({
               <div key={zone.id} className="p-4">
                 <div className="flex gap-3">
                   <input aria-label={`Select ${zone.name}`} type="checkbox" checked={selectedIds.includes(zone.id)} onChange={() => toggleRow(zone.id)} className="mt-1 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
-                  <img src={zone.imageUrl} alt="" className="h-16 w-20 rounded-xl object-cover" />
+                  <img src={zone.imageUrl} alt="" width={80} height={64} loading="lazy" decoding="async" className="h-16 w-20 rounded-xl object-cover" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-3">
                       <div>

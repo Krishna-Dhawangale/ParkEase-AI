@@ -10,7 +10,7 @@ import { Button } from '../../../components/ui/Button';
 import { Card } from '../../../components/ui/Card';
 import { QRCodeSVG } from 'qrcode.react';
 import { BookingService } from '../../../services/booking.service';
-import { PaymentService } from '../../../services/payment.service';
+import { PaymentService, ensureRazorpayLoaded } from '../../../services/payment.service';
 import { SlotService, type SlotAvailabilityParams } from '../../../services/slot.service';
 import { useCountdown } from '../../../hooks/useCountdown';
 import { CustomerDigitalTwin } from '../../../components/parking/CustomerDigitalTwin';
@@ -434,7 +434,8 @@ export function Checkout() {
       // 1. Get Order from Backend
       const order = await PaymentService.createOrder(bookingToPay.id);
 
-      // Check if Razorpay script is loaded
+      // Ensure Razorpay script is loaded on demand
+      await ensureRazorpayLoaded();
       if (typeof (window as any).Razorpay === 'undefined') {
         throw new Error('Razorpay SDK is still loading. Please click Open Payment Window.');
       }

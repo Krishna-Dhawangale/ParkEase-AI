@@ -102,7 +102,7 @@ export function CustomerDashboard() {
               {upcomingBookings.map((booking) => (
                 <GlowingCard key={booking.id} className="p-5 flex items-center gap-5 group cursor-pointer" onClick={() => navigate('/customer/bookings')}>
                   <div className="w-24 h-24 rounded-xl overflow-hidden shrink-0 border border-gray-100">
-                  <img src={booking.image} alt={booking.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+                  <img src={booking.image} alt={booking.name} width={96} height={96} loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-start justify-between mb-2">

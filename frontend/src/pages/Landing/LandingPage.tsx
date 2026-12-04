@@ -57,6 +57,7 @@ export function LandingPage() {
               autoPlay
               muted
               playsInline
+              preload="metadata"
               onTimeUpdate={handleTimeUpdate}
               className="absolute inset-0 w-full h-full object-cover pointer-events-none"
             />

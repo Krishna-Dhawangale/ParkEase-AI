@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 
 export interface FilterOption {
@@ -19,6 +20,20 @@ interface Props {
 }
 
 export function SAFilterBar({ searchPlaceholder = 'Search...', searchValue, onSearchChange, filters = [] }: Props) {
+  const [localSearch, setLocalSearch] = useState(searchValue);
+
+  useEffect(() => {
+    setLocalSearch(searchValue);
+  }, [searchValue]);
+
+  useEffect(() => {
+    if (localSearch === searchValue) return;
+    const timer = window.setTimeout(() => {
+      onSearchChange(localSearch);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [localSearch, searchValue, onSearchChange]);
+
   return (
     <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-6 bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm">
       <div className="relative flex-1">
@@ -29,8 +44,8 @@ export function SAFilterBar({ searchPlaceholder = 'Search...', searchValue, onSe
           type="text"
           className="block w-full rounded-md border-0 py-2 pl-9 pr-3 text-slate-900 dark:text-white ring-1 ring-inset ring-slate-300 dark:ring-slate-700 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-brand-600 dark:bg-slate-900 sm:text-sm sm:leading-6"
           placeholder={searchPlaceholder}
-          value={searchValue}
-          onChange={(e) => onSearchChange(e.target.value)}
+          value={localSearch}
+          onChange={(e) => setLocalSearch(e.target.value)}
         />
       </div>
 

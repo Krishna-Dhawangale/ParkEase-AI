@@ -387,7 +387,7 @@ export function ParkingSearchPage() {
                     <div className="flex gap-4 h-28">
                       <div className="w-28 shrink-0 relative overflow-hidden rounded-xl bg-slate-900 text-white flex flex-col items-center justify-center">
                         {f.image ? (
-                          <img src={f.image} alt={f.name} className="w-full h-full object-cover transition-transform hover:scale-105 duration-700" />
+                          <img src={f.image} alt={f.name} width={112} height={112} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform hover:scale-105 duration-700" />
                         ) : (
                           <>
                             <Building2 className="w-7 h-7 text-sky-400 mb-1" />
@@ -431,7 +431,7 @@ export function ParkingSearchPage() {
                                 e.stopPropagation();
                                 navigate(`/customer/parking/${f.id}`, {
                                   state: {
-                                    origin: userLocation || { lat: activeLocation.latitude, lng: activeLocation.longitude },
+                                    origin: userLocation || (activeLocation ? { lat: activeLocation.latitude, lng: activeLocation.longitude } : undefined),
                                     distanceKm: isSelectedCard && drivingRoute ? drivingRoute.distanceKm : f.distanceKm,
                                     durationMinutes: isSelectedCard && drivingRoute ? drivingRoute.durationMinutes : undefined,
                                   },

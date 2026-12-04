@@ -78,6 +78,7 @@ export const DigitalTwin3DViewer: React.FC<DigitalTwin3DViewerProps> = ({
     routeGroup: THREE.Group;
     floorGroups: THREE.Group[];
     clickableMeshes: THREE.Mesh[];
+    chevronMeshes: THREE.Mesh[];
     guideOrbs: THREE.Mesh[];
     routeTexture: THREE.CanvasTexture | null;
     routeCurve: THREE.CatmullRomCurve3 | null;
@@ -146,7 +147,8 @@ export const DigitalTwin3DViewer: React.FC<DigitalTwin3DViewerProps> = ({
     const camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 220);
 
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const dprCap = ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4 ? 1.5 : 2;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
     renderer.setSize(w, h, false);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -213,6 +215,7 @@ export const DigitalTwin3DViewer: React.FC<DigitalTwin3DViewerProps> = ({
       routeGroup,
       floorGroups: [],
       clickableMeshes: [],
+      chevronMeshes: [],
       guideOrbs: [],
       routeTexture: null,
       routeCurve: null,
@@ -465,14 +468,12 @@ export const DigitalTwin3DViewer: React.FC<DigitalTwin3DViewerProps> = ({
       }
 
       if (!reduceMotionQuery.matches) {
-        refs.rampRoot.traverse((obj) => {
-          if (obj.name === 'rampChevron') {
-            const mesh = obj as THREE.Mesh;
-            const mat = mesh.material as THREE.MeshBasicMaterial;
-            const wave = (Math.sin(animTime * 5.2 - (mesh.userData.chevIdx || 0) * 0.7) + 1) * 0.5;
-            mat.color.setHex(wave > 0.6 ? 0xe0f2fe : 0x38bdf8);
-          }
-        });
+        for (let ci = 0; ci < refs.chevronMeshes.length; ci++) {
+          const mesh = refs.chevronMeshes[ci];
+          const mat = mesh.material as THREE.MeshBasicMaterial;
+          const wave = (Math.sin(animTime * 5.2 - (mesh.userData.chevIdx || 0) * 0.7) + 1) * 0.5;
+          mat.color.setHex(wave > 0.6 ? 0xe0f2fe : 0x38bdf8);
+        }
       }
 
       if (propsRef.current.chaseCam) {
@@ -605,6 +606,7 @@ export const DigitalTwin3DViewer: React.FC<DigitalTwin3DViewerProps> = ({
     }
     refs.floorGroups = [];
     refs.clickableMeshes = [];
+    refs.chevronMeshes = [];
     refs.guideOrbs = [];
     refs.routeCurve = null;
     refs.routeTargetFloorIdx = -1;
@@ -1036,6 +1038,11 @@ export const DigitalTwin3DViewer: React.FC<DigitalTwin3DViewerProps> = ({
       for (const { fl, rData } of rampDataPerFloor) {
         refs.rampRoot.add(buildSmoothRampGroup(rData.pts, fl));
       }
+      refs.rampRoot.traverse((obj) => {
+        if (obj.name === 'rampChevron') {
+          refs.chevronMeshes.push(obj as THREE.Mesh);
+        }
+      });
     }
 
     refs.heroMesh.position.copy(refs.heroDrive.standbyPos);
