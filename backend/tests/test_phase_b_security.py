@@ -326,13 +326,14 @@ async def test_http_security_headers_cors_and_trusted_host(client):
 
 def test_websocket_rejects_unauthenticated_and_bad_origin():
     with TestClient(app) as tc:
-        # Missing token rejected with 1008
+        # Missing/invalid first-frame AUTH rejected with 1008
         with pytest.raises(WebSocketDisconnect) as exc_info:
-            with tc.websocket_connect("/ws?facility_id=global"):
-                pass
+            with tc.websocket_connect("/ws?facility_id=global") as ws:
+                ws.send_text('{"type":"PING"}')
+                ws.receive_text()
         assert exc_info.value.code == 1008
 
-        # Untrusted Origin rejected even with token
+        # Untrusted Origin rejected immediately even with token
         tok = create_access_token(subject="user-cust-1", claims={"role": "CUSTOMER"})
         with pytest.raises(WebSocketDisconnect) as exc_origin:
             with tc.websocket_connect(
