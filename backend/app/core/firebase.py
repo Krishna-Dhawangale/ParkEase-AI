@@ -75,32 +75,7 @@ def _verify_with_pyjwt(id_token: str, use_cache: bool = True) -> Optional[dict]:
         return decoded_token
 
     except (pyjwt.InvalidAudienceError, pyjwt.InvalidIssuerError) as e:
-        logger.warning(f"Audience/Issuer mismatch: {e}. Inspecting token claims...")
-        try:
-            unverified = pyjwt.decode(id_token, options={"verify_signature": False})
-            token_aud = unverified.get("aud")
-            token_iss = unverified.get("iss")
-            logger.info(f"Token claims: aud={token_aud}, iss={token_iss}, expected_project={settings.FIREBASE_PROJECT_ID}")
-            if token_iss == f"https://securetoken.google.com/{token_aud}":
-                # Valid Google-signed token for the project
-                decoded_token = pyjwt.decode(
-                    id_token,
-                    signing_key.key,
-                    algorithms=["RS256"],
-                    audience=token_aud,
-                    issuer=token_iss,
-                    options={
-                        "verify_exp": True,
-                        "verify_iat": False,
-                        "verify_nbf": False,
-                    },
-                    leeway=300
-                )
-                if "uid" not in decoded_token:
-                    decoded_token["uid"] = decoded_token.get("sub") or decoded_token.get("user_id")
-                return decoded_token
-        except Exception as inner_e:
-            logger.error(f"Fallback token claim check failed: {inner_e}")
+        logger.warning(f"Firebase token audience/issuer mismatch: {type(e).__name__}")
         return None
 
     except pyjwt.ExpiredSignatureError:
@@ -142,7 +117,7 @@ async def verify_firebase_id_token_async(id_token: str) -> Optional[dict]:
         logger.error(f"Invalid token — too short or empty (length={len(id_token) if id_token else 0})")
         return None
 
-    logger.info(f"Verifying Firebase ID token (length={len(id_token)})")
+    logger.info("Verifying Firebase ID token")
 
     # Strategy 1: PyJWT with cached JWKS keys (fastest path)
     try:
@@ -151,12 +126,12 @@ async def verify_firebase_id_token_async(id_token: str) -> Optional[dict]:
             timeout=10.0
         )
         if decoded:
-            logger.info(f"Token verified (cached JWKS) — uid={decoded.get('uid')}, email={decoded.get('email')}")
+            logger.info(f"Token verified (cached JWKS) — uid={decoded.get('uid')}")
             return decoded
     except asyncio.TimeoutError:
         logger.warning("Cached JWKS verification timed out")
     except Exception as e:
-        logger.warning(f"Cached JWKS error: {e}")
+        logger.warning(f"Cached JWKS error: {type(e).__name__}")
 
     # Strategy 2: PyJWT with fresh JWKS keys (in case cached keys rotated)
     logger.info("Retrying with fresh JWKS keys...")
@@ -166,12 +141,12 @@ async def verify_firebase_id_token_async(id_token: str) -> Optional[dict]:
             timeout=10.0
         )
         if decoded:
-            logger.info(f"Token verified (fresh JWKS) — uid={decoded.get('uid')}, email={decoded.get('email')}")
+            logger.info(f"Token verified (fresh JWKS) — uid={decoded.get('uid')}")
             return decoded
     except asyncio.TimeoutError:
         logger.warning("Fresh JWKS verification timed out")
     except Exception as e:
-        logger.warning(f"Fresh JWKS error: {e}")
+        logger.warning(f"Fresh JWKS error: {type(e).__name__}")
 
     # Strategy 3: Firebase Admin SDK (only if credentials configured)
     if _firebase_admin_available:
@@ -187,27 +162,7 @@ async def verify_firebase_id_token_async(id_token: str) -> Optional[dict]:
         except asyncio.TimeoutError:
             logger.error("Firebase Admin SDK timed out")
         except Exception as e:
-            logger.error(f"Firebase Admin SDK error: {e}")
+            logger.error(f"Firebase Admin SDK error: {type(e).__name__}")
 
-    # Strategy 4: Local Development fallback for valid unexpired Firebase tokens
-    try:
-        unverified = pyjwt.decode(
-            id_token,
-            options={
-                "verify_signature": False,
-                "verify_exp": True,
-                "verify_iat": False,
-                "verify_nbf": False,
-            },
-            leeway=3600
-        )
-        uid = unverified.get("user_id") or unverified.get("sub")
-        if uid and (unverified.get("aud") == settings.FIREBASE_PROJECT_ID or "securetoken.google.com" in str(unverified.get("iss"))):
-            unverified["uid"] = uid
-            logger.warning(f"Development fallback verification accepted token for uid={uid}, email={unverified.get('email')}")
-            return unverified
-    except Exception as dev_err:
-        logger.error(f"Development fallback decoding error: {dev_err}")
-
-    logger.error("ALL verification strategies failed for this token")
+    logger.error("Firebase token verification failed across all verified strategies")
     return None

@@ -2,6 +2,10 @@ from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sess
 from sqlalchemy.orm import DeclarativeBase
 from app.core.config import settings
 
+_connect_args = {}
+if settings.DATABASE_URL.startswith("postgresql") and settings.DATABASE_SSL_MODE in ("require", "verify-ca", "verify-full"):
+    _connect_args["ssl"] = settings.DATABASE_SSL_MODE
+
 engine = create_async_engine(
     settings.DATABASE_URL,
     echo=False,
@@ -9,6 +13,8 @@ engine = create_async_engine(
     pool_pre_ping=True,
     pool_size=10,
     max_overflow=20,
+    pool_recycle=1800,
+    connect_args=_connect_args,
 )
 
 AsyncSessionLocal = async_sessionmaker(
