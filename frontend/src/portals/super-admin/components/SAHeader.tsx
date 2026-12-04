@@ -51,7 +51,7 @@ export function SAHeader() {
 
   return (
     <header className={cn(
-      "h-16 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 px-3 sm:px-6 sticky top-0 z-20 transition-all duration-300",
+      "h-16 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 px-3 sm:px-6 sticky top-0 z-20 transition-[margin-left] duration-300",
       isCollapsed ? "lg:ml-16" : "lg:ml-64"
     )}>
       

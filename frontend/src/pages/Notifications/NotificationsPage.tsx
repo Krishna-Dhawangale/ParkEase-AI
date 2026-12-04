@@ -125,7 +125,7 @@ export function NotificationsPage() {
                 key={notification.id}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, x: 50, height: 0 }}
+                exit={{ opacity: 0, x: 50 }}
                 transition={{ delay: i * 0.05, duration: 0.2 }}
                 onClick={() => markRead(notification.id)}
                 className={cn(

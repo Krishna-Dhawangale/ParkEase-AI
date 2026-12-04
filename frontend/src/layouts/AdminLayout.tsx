@@ -51,7 +51,7 @@ const AdminLayout = () => {
       <AdminSidebar />
       <main
         className={cn(
-          'min-h-screen pt-16 transition-all duration-300 ease-in-out flex flex-col',
+          'min-h-screen pt-16 transition-[padding-left] duration-300 ease-in-out flex flex-col',
           isCollapsed ? 'lg:pl-[72px]' : 'lg:pl-64'
         )}
       >

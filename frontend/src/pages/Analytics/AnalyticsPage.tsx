@@ -191,10 +191,10 @@ export function AnalyticsPage() {
                 </div>
                 <div className="h-2 bg-[var(--border)] dark:bg-bg-secondary rounded-full overflow-hidden">
                   <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${h.avg}%` }}
+                    initial={{ scaleX: 0 }}
+                    animate={{ scaleX: Math.max(0, Math.min(1, h.avg / 100)) }}
                     transition={{ delay: 0.3, duration: 0.6 }}
-                    className={cn('h-full rounded-full', h.avg > 85 ? 'bg-red-500' : h.avg > 60 ? 'bg-amber-500' : 'bg-green-500')}
+                    className={cn('h-full w-full origin-left rounded-full', h.avg > 85 ? 'bg-red-500' : h.avg > 60 ? 'bg-amber-500' : 'bg-green-500')}
                   />
                 </div>
               </div>
@@ -299,10 +299,10 @@ export function AnalyticsPage() {
               </div>
               <div className="h-16 bg-[var(--border)] dark:bg-bg-secondary rounded-lg overflow-hidden flex items-end">
                 <motion.div
-                  initial={{ height: 0 }}
-                  animate={{ height: `${rating.pct}%` }}
+                  initial={{ scaleY: 0 }}
+                  animate={{ scaleY: Math.max(0, Math.min(1, rating.pct / 100)) }}
                   transition={{ delay: 0.5, duration: 0.6 }}
-                  className="w-full bg-[#F59E0B] rounded-t-lg"
+                  className="h-full w-full origin-bottom bg-[#F59E0B] rounded-t-lg"
                 />
               </div>
               <div className="text-center text-[10px] text-txt-secondary">{rating.pct}%</div>

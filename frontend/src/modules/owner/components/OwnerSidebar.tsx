@@ -247,7 +247,7 @@ export const OwnerSidebar: React.FC<OwnerSidebarProps> = ({
     <>
       <aside
         className={cn(
-          'fixed bottom-0 left-0 top-0 z-30 hidden border-r border-bdr bg-bg-card transition-all duration-300 ease-in-out lg:flex lg:flex-col',
+          'fixed bottom-0 left-0 top-0 z-30 hidden border-r border-bdr bg-bg-card transition-[width] duration-300 ease-in-out lg:flex lg:flex-col',
           isCollapsed ? 'w-[72px]' : 'w-64'
         )}
       >

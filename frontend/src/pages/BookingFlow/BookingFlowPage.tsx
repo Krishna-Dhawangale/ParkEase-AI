@@ -370,9 +370,9 @@ export function BookingFlowPage() {
           {/* Progress line */}
           <div className="absolute top-5 left-5 right-5 h-0.5 bg-[var(--border)] dark:bg-[var(--border)] z-0">
             <motion.div
-              className="h-full bg-[var(--brand)] rounded-full"
-              initial={{ width: '0%' }}
-              animate={{ width: `${((currentStep - 1) / (steps.length - 1)) * 100}%` }}
+              className="h-full w-full origin-left bg-[var(--brand)] rounded-full"
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: Math.max(0, Math.min(1, (currentStep - 1) / (steps.length - 1))) }}
               transition={{ duration: 0.3 }}
             />
           </div>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useThemeStore } from '../../store';
 
@@ -11,11 +11,26 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = '', size =
   const { theme, toggleTheme } = useThemeStore();
   const isDark = theme === 'dark';
   const [isWaveActive, setIsWaveActive] = useState(false);
+  const waveTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (waveTimerRef.current !== null) {
+        window.clearTimeout(waveTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleToggle = () => {
     setIsWaveActive(true);
     toggleTheme();
-    setTimeout(() => setIsWaveActive(false), 750);
+    if (waveTimerRef.current !== null) {
+      window.clearTimeout(waveTimerRef.current);
+    }
+    waveTimerRef.current = window.setTimeout(() => {
+      setIsWaveActive(false);
+      waveTimerRef.current = null;
+    }, 750);
   };
 
   const dimensions = {
@@ -29,7 +44,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = '', size =
       onClick={handleToggle}
       aria-label="Toggle Theme"
       type="button"
-      className={`relative inline-flex items-center rounded-full transition-all duration-500 overflow-hidden cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-[#7C3AED]/50 ${
+      className={`relative inline-flex items-center rounded-full transition-colors duration-500 overflow-hidden cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-[#7C3AED]/50 ${
         isDark
           ? 'bg-[#111628] border border-[#232A45] shadow-[0_0_20px_rgba(124,58,237,0.25)]'
           : 'bg-slate-200/80 border border-slate-300 shadow-inner hover:bg-slate-300/80'

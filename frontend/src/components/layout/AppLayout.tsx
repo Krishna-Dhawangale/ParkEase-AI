@@ -99,9 +99,9 @@ export function AppLayout() {
         <AnimatePresence>
           {!collapsed && (
             <motion.div
-              initial={{ opacity: 0, width: 0 }}
-              animate={{ opacity: 1, width: 'auto' }}
-              exit={{ opacity: 0, width: 0 }}
+              initial={{ opacity: 0, x: -8 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -8 }}
               transition={{ duration: 0.2 }}
               className="overflow-hidden"
             >
@@ -293,15 +293,16 @@ export function AppLayout() {
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(20,184,166,0.14),_transparent_32%),radial-gradient(circle_at_top_right,_rgba(37,99,235,0.10),_transparent_26%),radial-gradient(circle_at_bottom_right,_rgba(245,158,11,0.08),_transparent_24%)]" />
 
       {/* Desktop Sidebar */}
-      <motion.aside
-        animate={{ width: collapsed ? 60 : 240 }}
-        transition={{ duration: 0.25, ease: 'easeInOut' }}
-        className="hidden lg:flex flex-col flex-shrink-0 border-r border-white/60 bg-white/75 backdrop-blur-2xl dark:border-white/10 dark:bg-[#0F172A]/75 relative z-20 shadow-[0_20px_60px_rgba(15,23,42,0.08)]"
+      <aside
+        className={cn(
+          'hidden lg:flex flex-col flex-shrink-0 border-r border-white/60 bg-white/75 backdrop-blur-2xl dark:border-white/10 dark:bg-[#0F172A]/75 relative z-20 shadow-[0_20px_60px_rgba(15,23,42,0.08)] transition-[width] duration-200 ease-in-out',
+          collapsed ? 'w-[60px]' : 'w-[240px]'
+        )}
       >
         <SidebarContent />
         <button
           onClick={toggleSidebar}
-          className="absolute -right-3 top-20 w-6 h-6 rounded-full bg-white dark:bg-[#0F172A] border border-white/60 dark:border-white/10 flex items-center justify-center shadow-soft hover:shadow-card transition-all z-30"
+          className="absolute -right-3 top-20 w-6 h-6 rounded-full bg-white dark:bg-[#0F172A] border border-white/60 dark:border-white/10 flex items-center justify-center shadow-soft hover:shadow-card transition-colors z-30"
         >
           {collapsed ? (
             <ChevronRight className="w-3 h-3 text-[#9CA3AF]" />
@@ -309,7 +310,7 @@ export function AppLayout() {
             <ChevronLeft className="w-3 h-3 text-[#9CA3AF]" />
           )}
         </button>
-      </motion.aside>
+      </aside>
 
       {/* Mobile sidebar overlay */}
       <AnimatePresence>

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { cn } from '../../lib/utils';
 import { motion } from 'framer-motion';
 
@@ -17,25 +17,44 @@ export function GlowingCard({
   ...props 
 }: GlowingCardProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ x: 0, y: 0 });
-  const [opacity, setOpacity] = useState(0);
+  const glowRef = useRef<HTMLDivElement>(null);
+  const rectRef = useRef<DOMRect | null>(null);
+  const rafIdRef = useRef<number>(0);
+
+  useEffect(() => {
+    return () => {
+      if (rafIdRef.current) cancelAnimationFrame(rafIdRef.current);
+    };
+  }, []);
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!containerRef.current) return;
-    
-    const rect = containerRef.current.getBoundingClientRect();
-    setPosition({
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
+    if (!containerRef.current || !glowRef.current) return;
+    const rect = rectRef.current ?? containerRef.current.getBoundingClientRect();
+    rectRef.current = rect;
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    if (rafIdRef.current) cancelAnimationFrame(rafIdRef.current);
+    rafIdRef.current = requestAnimationFrame(() => {
+      if (glowRef.current) {
+        glowRef.current.style.background = `radial-gradient(400px circle at ${x}px ${y}px, ${gradientColor}, transparent 40%)`;
+      }
     });
   };
 
   const handleMouseEnter = () => {
-    setOpacity(1);
+    if (containerRef.current) {
+      rectRef.current = containerRef.current.getBoundingClientRect();
+    }
+    if (glowRef.current) {
+      glowRef.current.style.opacity = '1';
+    }
   };
 
   const handleMouseLeave = () => {
-    setOpacity(0);
+    rectRef.current = null;
+    if (glowRef.current) {
+      glowRef.current.style.opacity = '0';
+    }
   };
 
   return (
@@ -47,17 +66,14 @@ export function GlowingCard({
       whileHover={{ y: -2 }}
       transition={{ duration: 0.2, ease: "easeOut" }}
       className={cn(
-        "relative rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 overflow-hidden shadow-sm hover:shadow-md transition-shadow",
+        "relative rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 overflow-hidden shadow-sm transition-transform",
         containerClassName
       )}
       {...(props as any)}
     >
       <div
+        ref={glowRef}
         className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 ease-in-out"
-        style={{
-          opacity,
-          background: `radial-gradient(400px circle at ${position.x}px ${position.y}px, ${gradientColor}, transparent 40%)`,
-        }}
       />
       <div className={cn("relative z-10", className)}>
         {children}

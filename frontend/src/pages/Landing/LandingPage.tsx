@@ -198,8 +198,8 @@ export function LandingPage() {
 
             {/* Video progress line at bottom */}
             <div
-              className="absolute bottom-0 left-0 h-[2px] bg-gradient-to-r from-[var(--brand)] to-[var(--brand-light)] transition-all duration-300"
-              style={{ width: `${videoProgress}%` }}
+              className="absolute bottom-0 left-0 right-0 h-[2px] origin-left bg-gradient-to-r from-[var(--brand)] to-[var(--brand-light)] transition-transform duration-300"
+              style={{ transform: `scaleX(${Math.max(0, Math.min(1, videoProgress / 100))})` }}
             />
       </div>
     </div>

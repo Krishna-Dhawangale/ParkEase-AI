@@ -172,10 +172,10 @@ export function AIInsightsPage() {
                       </div>
                       <div className="flex-1 max-w-24 h-1.5 bg-[var(--border)] dark:bg-bg-secondary rounded-full overflow-hidden">
                         <motion.div
-                          initial={{ width: 0 }}
-                          animate={{ width: `${insight.confidence}%` }}
+                          initial={{ scaleX: 0 }}
+                          animate={{ scaleX: Math.max(0, Math.min(1, insight.confidence / 100)) }}
                           transition={{ delay: 0.3 + i * 0.08, duration: 0.6 }}
-                          className="h-full rounded-full bg-brand"
+                          className="h-full w-full origin-left rounded-full bg-brand"
                         />
                       </div>
                     </div>
@@ -195,9 +195,9 @@ export function AIInsightsPage() {
               <AnimatePresence>
                 {expandedId === insight.id && (
                   <motion.div
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
                     transition={{ duration: 0.25 }}
                     className="overflow-hidden"
                   >

@@ -76,6 +76,8 @@ type DragState =
 type RotationDragState = {
   startRotation: number;
   startAngle: number;
+  centerX: number;
+  centerY: number;
 } | null;
 
 const toolItems: { id: ToolMode; label: string; icon: any; shortcut?: string }[] = [
@@ -299,9 +301,25 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
     return warnings;
   }, [activeFloor.objects]);
 
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
   const showToast = (message: string) => {
     setToast(message);
-    window.setTimeout(() => setToast('Autosaved just now'), 1800);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast('Autosaved just now');
+      toastTimerRef.current = null;
+    }, 1800);
   };
 
   const getBoardCenter = () => {
@@ -311,11 +329,11 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
     return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
   };
 
-  const getAngleFromCenter = (clientX: number, clientY: number) => {
-    const center = getBoardCenter();
-    if (!center) return 0;
+  const getAngleFromCenter = (clientX: number, clientY: number, center?: { x: number; y: number } | null) => {
+    const resolvedCenter = center ?? getBoardCenter();
+    if (!resolvedCenter) return 0;
 
-  return (Math.atan2(clientY - center.y, clientX - center.x) * 180) / Math.PI;
+    return (Math.atan2(clientY - resolvedCenter.y, clientX - resolvedCenter.x) * 180) / Math.PI;
   };
 
   const getSelectedIdsForFloor = useCallback((floorObjects: TwinCanvasObject[]) => {
@@ -648,7 +666,10 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
       return;
     }
     if (rotationDrag) {
-      const nextAngle = getAngleFromCenter(event.clientX, event.clientY);
+      const nextAngle = getAngleFromCenter(event.clientX, event.clientY, {
+        x: rotationDrag.centerX,
+        y: rotationDrag.centerY,
+      });
       const delta = nextAngle - rotationDrag.startAngle;
       setLayoutRotation((rotationDrag.startRotation + delta + 360) % 360);
       return;
@@ -798,9 +819,8 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
                       : '0 16px 34px -26px rgba(15, 23, 42, 0.75)',
                 };
                 return (
-                  <motion.div
+                  <div
                     key={item.id}
-                    layout
                     tabIndex={0}
                     role="button"
                     aria-label={item.name}
@@ -819,7 +839,7 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
                       setContextMenu({ x: event.clientX, y: event.clientY, id: item.id });
                     }}
                     className={cn(
-                      'absolute flex select-none items-center justify-center border-2 text-center text-xs font-black transition focus:outline-none focus:ring-2 focus:ring-blue-500',
+                      'absolute flex select-none items-center justify-center border-2 text-center text-xs font-black transition-opacity focus:outline-none focus:ring-2 focus:ring-blue-500',
                       isParkingSlot ? 'rounded-[22px] text-slate-700' : 'rounded-xl',
                       isRoadLike && 'overflow-hidden text-slate-100',
                       isGate && 'overflow-hidden text-slate-900',
@@ -949,7 +969,7 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
                         </button>
                       </>
                     )}
-                  </motion.div>
+                  </div>
                 );
 });
   }, [visibleObjects, selectedIds, lockedLayers, layoutEditMode, contextMenu]);
@@ -1181,7 +1201,9 @@ const DigitalTwin = ({ readOnly = false, facilityId: propFacilityId }: { readOnl
                   if (!boardCenter) return;
                   setRotationDrag({
                     startRotation: layoutRotation,
-                    startAngle: getAngleFromCenter(event.clientX, event.clientY),
+                    startAngle: getAngleFromCenter(event.clientX, event.clientY, boardCenter),
+                    centerX: boardCenter.x,
+                    centerY: boardCenter.y,
                   });
                 }}
               >

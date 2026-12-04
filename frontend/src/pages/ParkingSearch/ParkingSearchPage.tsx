@@ -86,9 +86,9 @@ export function ParkingSearchPage() {
           <AnimatePresence>
             {showFilters && (
               <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.25 }}
                 className="overflow-hidden"
               >
@@ -286,10 +286,10 @@ export function ParkingSearchPage() {
                     </div>
                     <div className="h-1.5 bg-[var(--border)] dark:bg-[var(--border)] rounded-full overflow-hidden">
                       <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${Math.round(facility.available / facility.total * 100)}%` }}
+                        initial={{ scaleX: 0 }}
+                        animate={{ scaleX: Math.max(0, Math.min(1, facility.available / Math.max(1, facility.total))) }}
                         transition={{ delay: 0.3 + i * 0.1, duration: 0.6 }}
-                        className="h-full rounded-full bg-green-500"
+                        className="h-full w-full origin-left rounded-full bg-green-500"
                       />
                     </div>
                   </div>

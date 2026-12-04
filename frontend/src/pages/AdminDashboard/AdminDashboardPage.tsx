@@ -93,10 +93,10 @@ export function AdminDashboardPage() {
         </div>
         <div className="h-2 flex-1 min-w-32 bg-[var(--border)] dark:bg-bg-secondary rounded-full overflow-hidden">
           <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: `${stats.healthScore}%` }}
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: Math.max(0, Math.min(1, stats.healthScore / 100)) }}
             transition={{ duration: 1 }}
-            className="h-full bg-green-500 rounded-full"
+            className="h-full w-full origin-left bg-green-500 rounded-full"
           />
         </div>
         <div className="flex items-center gap-3 text-xs">
@@ -250,10 +250,10 @@ export function AdminDashboardPage() {
                   </div>
                   <div className="h-3 bg-[var(--border)] dark:bg-bg-secondary rounded-full overflow-hidden">
                     <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${pct}%` }}
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: Math.max(0, Math.min(1, pct / 100)) }}
                       transition={{ delay: 0.3, duration: 0.8 }}
-                      className={cn('h-full rounded-full', pct > 85 ? 'bg-red-500' : pct > 60 ? 'bg-amber-500' : 'bg-green-500')}
+                      className={cn('h-full w-full origin-left rounded-full', pct > 85 ? 'bg-red-500' : pct > 60 ? 'bg-amber-500' : 'bg-green-500')}
                     />
                   </div>
                 </div>

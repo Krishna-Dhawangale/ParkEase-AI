@@ -25,7 +25,7 @@ export function SuperAdminLayout() {
         <SAHeader />
         
         <main className={cn(
-          "flex-1 p-4 sm:p-6 md:p-8 transition-all duration-300 min-w-0",
+          "flex-1 p-4 sm:p-6 md:p-8 transition-[margin-left] duration-300 min-w-0",
           isCollapsed ? "lg:ml-16" : "lg:ml-64"
         )}>
           <div className="w-full max-w-7xl mx-auto min-w-0">

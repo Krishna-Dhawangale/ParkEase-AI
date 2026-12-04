@@ -91,7 +91,7 @@ export function SASidebar() {
         />
       )}
       <aside className={cn(
-        "flex flex-col bg-white dark:bg-[#161D36] border-r border-slate-200 dark:border-[#232A45] transition-all duration-300 z-40 lg:z-30 fixed inset-y-0 left-0 h-full text-slate-900 dark:text-slate-100",
+        "flex flex-col bg-white dark:bg-[#161D36] border-r border-slate-200 dark:border-[#232A45] transition-[transform,width] duration-300 z-40 lg:z-30 fixed inset-y-0 left-0 h-full text-slate-900 dark:text-slate-100",
         isMobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
         isCollapsed ? "w-64 lg:w-16" : "w-64"
       )}>

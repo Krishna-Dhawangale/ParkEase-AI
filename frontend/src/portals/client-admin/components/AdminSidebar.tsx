@@ -266,7 +266,7 @@ const AdminSidebar = () => {
       {/* ── Desktop Sidebar ── */}
       <aside
         className={cn(
-          'fixed bottom-0 left-0 top-16 z-20 hidden border-r border-slate-200 dark:border-[#232A45] bg-white dark:bg-[#161D36] transition-all duration-300 ease-in-out lg:flex lg:flex-col',
+          'fixed bottom-0 left-0 top-16 z-20 hidden border-r border-slate-200 dark:border-[#232A45] bg-white dark:bg-[#161D36] transition-[width] duration-300 ease-in-out lg:flex lg:flex-col',
           isCollapsed ? 'w-[72px]' : 'w-64'
         )}
       >

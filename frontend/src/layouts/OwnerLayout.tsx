@@ -23,7 +23,7 @@ export const OwnerLayout: React.FC = () => {
       {/* Top Navbar for Facility Operator */}
       <header
         className={cn(
-          'fixed top-0 right-0 left-0 z-20 h-16 border-b border-bdr bg-bg-card/90 backdrop-blur-md transition-all duration-300 flex items-center px-4 sm:px-6 justify-between',
+          'fixed top-0 right-0 left-0 z-20 h-16 border-b border-bdr bg-bg-card/90 backdrop-blur-md transition-[left] duration-300 flex items-center px-4 sm:px-6 justify-between',
           isCollapsed ? 'lg:left-[72px]' : 'lg:left-64'
         )}
       >
@@ -82,7 +82,7 @@ export const OwnerLayout: React.FC = () => {
       {/* Main Operational Canvas */}
       <main
         className={cn(
-          'min-h-screen pt-16 transition-all duration-300 ease-in-out',
+          'min-h-screen pt-16 transition-[padding-left] duration-300 ease-in-out',
           isCollapsed ? 'lg:pl-[72px]' : 'lg:pl-64'
         )}
       >
