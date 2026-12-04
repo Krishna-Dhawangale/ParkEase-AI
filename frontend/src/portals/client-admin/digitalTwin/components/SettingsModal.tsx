@@ -37,8 +37,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   updateCanvasSettings
 }) => {
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm">
-      <div className="flex max-h-[85vh] w-[800px] flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl text-slate-200">
+    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-sm">
+      <div className="flex h-dvh sm:h-auto sm:max-h-[85dvh] w-full max-w-[800px] flex-col overflow-hidden rounded-none sm:rounded-2xl border-0 sm:border border-slate-800 bg-slate-900 shadow-2xl text-slate-200 safe-bottom">
         
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
@@ -49,8 +49,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         </div>
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6">
-          <div className="grid grid-cols-2 gap-8">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
             
             {/* Left Column */}
             <div className="space-y-8">
@@ -104,7 +104,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none"
                     >
                       <option value="rectangle">Rectangle (Standard)</option>
-                      <option value="circle">Circular</option>
+                      <option value="circle">Circular Rotunda</option>
+                      <option value="l-shape">L-Shaped Wing</option>
+                      <option value="u-shape">U-Shaped Atrium</option>
+                      <option value="octagon">Octagon Hub</option>
                       <option value="diamond">Diamond</option>
                       <option value="hexagon">Hexagon</option>
                       <option value="custom">Custom Polygon</option>
@@ -140,6 +143,33 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                         onChange={(e) => updateCanvasSettings && updateCanvasSettings({ height: Number(e.target.value) })}
                         className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none"
                       />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-400 mb-1">3D Floor Ramp Style</label>
+                      <select
+                        value={project.canvas.rampStyle || 'spiral'}
+                        onChange={(e) => updateCanvasSettings && updateCanvasSettings({ rampStyle: e.target.value as any })}
+                        className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none"
+                      >
+                        <option value="spiral">Helical Spiral Ramp</option>
+                        <option value="straight">Straight Sloped Ramp</option>
+                        <option value="custom">Custom Placed Ramp</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-400 mb-1">Ramp Side</label>
+                      <select
+                        value={project.canvas.rampSide || 'east'}
+                        onChange={(e) => updateCanvasSettings && updateCanvasSettings({ rampSide: e.target.value as any })}
+                        className="w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none"
+                      >
+                        <option value="east">East (Right)</option>
+                        <option value="west">West (Left)</option>
+                        <option value="south">South (Front)</option>
+                        <option value="north">North (Back)</option>
+                      </select>
                     </div>
                   </div>
                 </div>

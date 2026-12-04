@@ -1,55 +1,55 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MapPin, Search, Navigation } from 'lucide-react';
+import { MapPin, Search } from 'lucide-react';
 import { useLocationStore } from '../../store';
-import usePlacesAutocomplete, { getGeocode, getLatLng } from 'use-places-autocomplete';
-import { useGoogleMaps } from '../../providers/GoogleMapsProvider';
+import { searchPlaces, type PlaceSuggestion } from '../../lib/geo';
 
 export function LocationManualModal() {
   const { isManualModalOpen, closeManualModal, setManualLocation, requestGeolocation, isLoading, permissionStatus, hasPrompted, markPrompted } = useLocationStore();
-  const { isLoaded } = useGoogleMaps();
 
-  const {
-    ready,
-    value,
-    suggestions: { status, data },
-    setValue,
-    clearSuggestions,
-    init,
-  } = usePlacesAutocomplete({
-    requestOptions: { componentRestrictions: { country: 'in' } },
-    debounce: 300,
-    initOnMount: false,
-  });
+  const [value, setValue] = useState('');
+  const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
 
-  React.useEffect(() => {
-    if (isLoaded) {
-      init();
+  useEffect(() => {
+    const query = value.trim();
+    if (!query) {
+      setSuggestions([]);
+      return;
     }
-  }, [isLoaded, init]);
 
-  const handleSelect = async (description: string) => {
-    setValue(description, false);
-    clearSuggestions();
-    
-    try {
-      const results = await getGeocode({ address: description });
-      const { lat, lng } = await getLatLng(results[0]);
-      
-      const name = description.split(',')[0];
-      setManualLocation(name, description, lat, lng);
-      closeManualModal();
-      setValue('');
-    } catch (error) {
-      console.error('Error getting geocode: ', error);
-    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const results = await searchPlaces(query, { lat: 21.1458, lon: 79.0882 }, 5);
+        if (!cancelled) {
+          setSuggestions(results);
+        }
+      } catch (err) {
+        console.warn('[LocationManualModal] searchPlaces failed:', err);
+        if (!cancelled) setSuggestions([]);
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [value]);
+
+  const handleSelect = (item: PlaceSuggestion) => {
+    const fullAddress = item.address || item.name;
+    const name = item.name || fullAddress.split(',')[0];
+    setManualLocation(name, fullAddress, item.lat, item.lng);
+    closeManualModal();
+    setValue('');
+    setSuggestions([]);
   };
 
   const handleClose = () => {
     if (!hasPrompted) markPrompted();
     closeManualModal();
     setValue('');
-    clearSuggestions();
+    setSuggestions([]);
   };
 
   const handleDetectLocation = async () => {
@@ -80,11 +80,11 @@ export function LocationManualModal() {
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="absolute top-full left-0 mt-3 w-[450px] bg-white dark:bg-[#161D36] rounded-xl shadow-2xl border border-gray-100 dark:border-[#232A45] z-[90] overflow-visible"
+            className="fixed sm:absolute top-16 sm:top-full left-1/2 sm:left-0 -translate-x-1/2 sm:translate-x-0 sm:mt-3 w-[min(92vw,450px)] max-h-[85dvh] overflow-y-auto bg-white dark:bg-[#161D36] rounded-xl shadow-2xl border border-gray-100 dark:border-[#232A45] z-[90]"
           >
             {/* Popover Arrow */}
             <div className="absolute -top-2 left-6 w-4 h-4 bg-white dark:bg-[#161D36] border-l border-t border-gray-100 dark:border-[#232A45] transform rotate-45"></div>
-            
+
             <div className="p-6 relative z-10 bg-white dark:bg-[#161D36] rounded-xl">
               <div className="mb-4">
                 <h2 className="text-xl text-gray-700 dark:text-gray-300 font-medium">
@@ -131,29 +131,28 @@ export function LocationManualModal() {
                     type="text"
                     value={value}
                     onChange={(e) => setValue(e.target.value)}
-                    disabled={!ready}
                     placeholder="search your location"
                     className="w-full h-11 bg-white dark:bg-[#161D36] border border-gray-200 dark:border-[#232A45] rounded-lg pl-10 pr-4 text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500 transition-all shadow-sm"
                   />
-                  
+
                   <AnimatePresence>
-                    {status === 'OK' && (
-                      <motion.div 
+                    {suggestions.length > 0 && (
+                      <motion.div
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 10 }}
                         className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-[#161D36] border border-gray-100 dark:border-[#232A45] rounded-xl shadow-xl overflow-hidden z-50 max-h-60 overflow-y-auto"
                       >
-                        {data.map(({ place_id, description, structured_formatting: { main_text, secondary_text } }) => (
+                        {suggestions.map((item) => (
                           <button
-                            key={place_id}
-                            onClick={() => handleSelect(description)}
+                            key={item.id}
+                            onClick={() => handleSelect(item)}
                             className="w-full flex items-start gap-3 p-3 hover:bg-gray-50 dark:hover:bg-[#1B2345] transition-colors text-left border-b border-gray-50 dark:border-[#232A45]/50 last:border-0"
                           >
                             <MapPin className="w-4 h-4 text-gray-400 mt-0.5 shrink-0" />
                             <div className="flex-1 min-w-0">
-                              <div className="font-medium text-sm text-gray-900 dark:text-white truncate">{main_text}</div>
-                              <div className="text-[11px] text-gray-500 truncate">{secondary_text}</div>
+                              <div className="font-medium text-sm text-gray-900 dark:text-white truncate">{item.name}</div>
+                              <div className="text-[11px] text-gray-500 truncate">{item.address}</div>
                             </div>
                           </button>
                         ))}

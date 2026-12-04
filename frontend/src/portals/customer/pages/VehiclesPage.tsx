@@ -314,7 +314,7 @@ export function VehiclesPage() {
       {/* Add Vehicle Modal */}
       <AnimatePresence>
         {isAddModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -327,11 +327,13 @@ export function VehiclesPage() {
               initial={{ scale: 0.95, opacity: 0, y: 10 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 10 }}
-              className="relative w-full max-w-lg bg-white rounded-3xl p-6 md:p-8 shadow-2xl z-10 border border-gray-100"
+              className="relative w-full max-w-lg min-h-dvh sm:min-h-0 sm:max-h-[90dvh] overflow-y-auto bg-white rounded-none sm:rounded-3xl p-5 sm:p-6 md:p-8 shadow-2xl z-10 border-0 sm:border border-gray-100 safe-bottom"
             >
               <button
+                type="button"
+                aria-label="Close modal"
                 onClick={() => setIsAddModalOpen(false)}
-                className="absolute top-6 right-6 p-2 rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors"
+                className="absolute top-4 right-4 sm:top-6 sm:right-6 min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>

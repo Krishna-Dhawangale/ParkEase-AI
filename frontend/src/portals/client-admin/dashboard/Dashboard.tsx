@@ -321,7 +321,7 @@ const Dashboard = () => {
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                 </span>
               </div>
-              <div className="p-0">
+              <div className="p-0 overflow-x-auto">
                 {bookings.length > 0 ? (
                   <table className="w-full text-left text-sm whitespace-nowrap">
                     <thead className="bg-gray-50 dark:bg-gray-900/50 text-gray-500 border-b border-gray-200 dark:border-gray-800 text-xs">

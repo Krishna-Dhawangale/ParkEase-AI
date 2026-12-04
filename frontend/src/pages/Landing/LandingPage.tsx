@@ -1,10 +1,7 @@
 import { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { Car, ArrowRight, Shield, User } from 'lucide-react';
-import { useAuthStore } from '../../store';
-import { RevealTransition } from '../../components/motion/RevealTransition';
-import { HoverEffect } from '../../components/aceternity-ui/card-hover-effect';
+import { Car, ArrowRight } from 'lucide-react';
 
 // Staggered word reveal
 function WordReveal({ text, delay = 0, className = '' }: { text: string; delay?: number; className?: string }) {
@@ -34,9 +31,7 @@ function WordReveal({ text, delay = 0, className = '' }: { text: string; delay?:
 export function LandingPage() {
   const navigate = useNavigate();
   const introVideoRef = useRef<HTMLVideoElement>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
   const [videoProgress, setVideoProgress] = useState(0);
-  const [screenState, setScreenState] = useState<'intro' | 'auth'>('intro');
   const [titleFinished, setTitleFinished] = useState(false);
 
   const handleTimeUpdate = () => {
@@ -49,20 +44,12 @@ export function LandingPage() {
   const triggerIntroElements = videoProgress >= 38;
 
   const handleGetStarted = () => {
-    // Transition after short delay
-    setTimeout(() => setScreenState('auth'), 400);
+    navigate('/login/user');
   };
 
   return (
-    <div className="relative w-full h-screen overflow-hidden bg-black font-sans text-white select-none">
-      <AnimatePresence mode="wait">
-        {screenState === 'intro' ? (
-          <motion.div
-            key="intro"
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.9 }}
-            className="absolute inset-0"
-          >
+    <div className="relative w-full min-h-screen min-h-dvh overflow-x-clip overflow-y-auto bg-black font-sans text-white select-none">
+      <div className="absolute inset-0">
             {/* Video */}
             <video
               ref={introVideoRef}
@@ -86,8 +73,8 @@ export function LandingPage() {
               className="absolute inset-0 bg-black pointer-events-none"
             />
 
-            <div className="absolute inset-0 flex items-center z-10 pointer-events-auto">
-              <div className="pl-12 sm:pl-16 lg:pl-24 pr-8 max-w-[600px]">
+            <div className="relative sm:absolute inset-0 min-h-dvh flex items-center z-10 pointer-events-auto">
+              <div className="px-5 py-8 sm:pl-16 lg:pl-24 sm:pr-8 max-w-[600px] w-full">
                 <AnimatePresence>
                   {triggerIntroElements && (
                     <>
@@ -137,7 +124,7 @@ export function LandingPage() {
                       {/* ── Main title ── */}
                       <div className="mb-5">
                         <h1 className="font-sora font-extrabold tracking-tight text-white leading-[1.05]"
-                            style={{ fontSize: 'clamp(38px, 5.5vw, 80px)' }}>
+                            style={{ fontSize: 'clamp(30px, 5.5vw, 80px)' }}>
                           <div className="overflow-hidden">
                             <WordReveal text="Smart Parking," delay={0.4} />
                           </div>
@@ -192,7 +179,7 @@ export function LandingPage() {
                           onClick={handleGetStarted}
                           whileHover={{ scale: 1.04 }}
                           whileTap={{ scale: 0.97 }}
-                          className="group flex items-center gap-3 px-7 py-3.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-[var(--brand)] to-[var(--brand-light)] shadow-xl shadow-[var(--brand)]/30 transition-all"
+                          className="group flex items-center gap-3 px-7 py-3.5 min-h-[44px] rounded-xl text-sm font-bold text-white bg-gradient-to-r from-[var(--brand)] to-[var(--brand-light)] shadow-xl shadow-[var(--brand)]/30 transition-all"
                         >
                           Get Started
                           <motion.span
@@ -214,67 +201,7 @@ export function LandingPage() {
               className="absolute bottom-0 left-0 h-[2px] bg-gradient-to-r from-[var(--brand)] to-[var(--brand-light)] transition-all duration-300"
               style={{ width: `${videoProgress}%` }}
             />
-          </motion.div>
-        ) : (
-          <motion.div
-            key="auth"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.8 }}
-            className="absolute inset-0"
-          >
-            <video
-              src="/auth-bg.mp4"
-              autoPlay loop muted playsInline
-              className="absolute inset-0 w-full h-full object-cover pointer-events-none opacity-40"
-            />
-            <div className="absolute inset-0 bg-black/40 bg-grid-pattern opacity-30" />
-            <div className="absolute inset-0 animate-aurora mix-blend-screen opacity-60" />
-
-            {/* Brand badge */}
-            <motion.div
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              className="absolute top-6 left-6 flex items-center gap-2 z-20"
-            >
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[var(--brand)] to-[var(--brand-light)] flex items-center justify-center">
-                <Car className="w-4 h-4 text-white" />
-              </div>
-              <span className="font-bold text-sm text-white">ParkEase AI</span>
-            </motion.div>
-
-            {/* Auth Panel */}
-            <div className="absolute inset-0 flex items-center justify-center px-4 z-10">
-              <RevealTransition delay={0.2} direction="up" className="w-full max-w-md">
-                <div className="w-full bg-white/5 dark:bg-black/20 liquid-glass rounded-[2rem] p-6 sm:p-8 relative overflow-hidden">
-                  <div className="absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-[var(--brand-light)]/50 to-transparent" />
-                <div className="text-center mb-7">
-                  <h2 className="text-2xl font-bold tracking-tight text-white">Select Portal</h2>
-                  <p className="text-sm text-white/60 mt-1.5">Choose your destination to log in to ParkEase AI.</p>
-                </div>
-
-                <div className="space-y-3">
-                  <HoverEffect 
-                    items={[
-                      { title: 'Customer Portal', description: 'For drivers and standard users', icon: <User className="w-5 h-5 text-blue-400" />, link: '/login/user' },
-                      { title: 'Client Portal', description: 'For parking facility owners and staff', icon: <Car className="w-5 h-5 text-emerald-400" />, link: '/login/admin' },
-                      { title: 'Super Admin', description: 'Platform control plane', icon: <Shield className="w-5 h-5 text-[var(--brand-light)]" />, link: '/super-admin/login' },
-                    ]}
-                    className="grid-cols-1 md:grid-cols-1 lg:grid-cols-1 gap-2 py-0"
-                  />
-                </div>
-
-                <div className="flex items-center justify-center gap-1.5 mt-5 text-[10px] text-white/35">
-                  <Shield className="w-3 h-3" />
-                  Secured by ParkEase AI Core Shield
-                </div>
-                </div>
-              </RevealTransition>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      </div>
     </div>
   );
 }

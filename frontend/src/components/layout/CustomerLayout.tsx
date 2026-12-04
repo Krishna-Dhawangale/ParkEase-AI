@@ -265,8 +265,10 @@ export function CustomerLayout() {
             >
               <div className="absolute top-4 right-4 z-50">
                 <button 
+                  type="button"
+                  aria-label="Close navigation menu"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="p-2 rounded-full hover:bg-gray-100 text-gray-500 transition-colors"
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-full hover:bg-gray-100 text-gray-500 transition-colors"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -280,11 +282,13 @@ export function CustomerLayout() {
       {/* Main Content */}
       <main className="flex-1 flex flex-col min-w-0 min-h-screen relative bg-[#F9FAFB] dark:bg-[#0A0F1C]">
         {/* Top Navigation */}
-        <header className="h-[64px] md:h-[72px] bg-white/80 dark:bg-[#161D36]/80 backdrop-blur-md border-b border-gray-200 dark:border-[#232A45] flex items-center justify-between px-4 md:px-8 shrink-0 sticky top-0 z-30">
-          <div className="flex items-center gap-3 flex-1 min-w-0">
+        <header className="h-[64px] md:h-[72px] bg-white/80 dark:bg-[#161D36]/80 backdrop-blur-md border-b border-gray-200 dark:border-[#232A45] flex items-center justify-between gap-2 px-3 sm:px-4 md:px-8 shrink-0 sticky top-0 z-30 safe-top">
+          <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
             <button 
+              type="button"
+              aria-label="Open navigation menu"
               onClick={() => setIsMobileMenuOpen(true)}
-              className="p-2 -ml-2 rounded-lg text-gray-500 dark:text-[#A1A6C4] hover:bg-gray-100 dark:hover:bg-[#1B2345] md:hidden transition-colors"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 -ml-1 sm:-ml-2 rounded-lg text-gray-500 dark:text-[#A1A6C4] hover:bg-gray-100 dark:hover:bg-[#1B2345] md:hidden transition-colors shrink-0"
             >
               <Menu className="w-6 h-6" />
             </button>

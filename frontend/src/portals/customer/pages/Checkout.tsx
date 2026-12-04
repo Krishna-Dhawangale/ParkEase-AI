@@ -14,6 +14,7 @@ import { PaymentService } from '../../../services/payment.service';
 import { SlotService, type SlotAvailabilityParams } from '../../../services/slot.service';
 import { useCountdown } from '../../../hooks/useCountdown';
 import { CustomerDigitalTwin } from '../../../components/parking/CustomerDigitalTwin';
+import { LiveTwoStageNavigation } from '../../../components/navigation/LiveTwoStageNavigation';
 import type { Booking, SlotWithAvailability } from '../../../types/models';
 export interface Vehicle {
   id: string;
@@ -37,6 +38,44 @@ function PaymentTimer({ expiresAt, onExpire }: { expiresAt: string; onExpire: ()
       {formatted}
     </span>
   );
+}
+
+const ENTRY_TIME_SLOTS = [
+  '07:00 AM', '08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM',
+  '12:00 PM', '01:00 PM', '02:00 PM', '03:00 PM', '04:00 PM',
+  '05:00 PM', '06:00 PM', '07:00 PM', '08:00 PM', '09:00 PM',
+];
+
+function parseEntryDateTime(date: Date, timeStr: string): Date | null {
+  if (!timeStr) return null;
+  const parts = timeStr.split(' ');
+  if (parts.length !== 2) return null;
+  const [timePart, ampm] = parts;
+  const [hourStr, minStr] = timePart.split(':');
+  let hour = parseInt(hourStr, 10);
+  const minute = parseInt(minStr || '0', 10);
+  if (Number.isNaN(hour) || Number.isNaN(minute)) return null;
+  if (ampm === 'PM' && hour !== 12) hour += 12;
+  if (ampm === 'AM' && hour === 12) hour = 0;
+
+  const dt = new Date(date);
+  dt.setHours(hour, minute, 0, 0);
+  return dt;
+}
+
+function isTimeSlotPast(timeStr: string, date: Date): boolean {
+  const now = new Date();
+  const isToday = date.toDateString() === now.toDateString();
+  if (!isToday) {
+    const startOfSelected = new Date(date);
+    startOfSelected.setHours(0, 0, 0, 0);
+    const startOfToday = new Date(now);
+    startOfToday.setHours(0, 0, 0, 0);
+    return startOfSelected.getTime() < startOfToday.getTime();
+  }
+  const slotDt = parseEntryDateTime(date, timeStr);
+  if (!slotDt) return true;
+  return slotDt.getHours() <= now.getHours();
 }
 
 export function Checkout() {
@@ -98,8 +137,18 @@ export function Checkout() {
     setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1));
   };
   
-  const [selectedTime, setSelectedTime] = useState('10:00 AM');
+  const [selectedTime, setSelectedTime] = useState<string>('');
   const [durationHours, setDurationHours] = useState(2);
+
+  const availableTimesForSelectedDate = useMemo(
+    () => ENTRY_TIME_SLOTS.filter((t) => !isTimeSlotPast(t, selectedDate)),
+    [selectedDate]
+  );
+  const allTimesEndedForDate = availableTimesForSelectedDate.length === 0;
+  const hasValidTimeSelected = useMemo(
+    () => Boolean(selectedTime && !isTimeSlotPast(selectedTime, selectedDate)),
+    [selectedTime, selectedDate]
+  );
 
   // Slots state
   const [slots, setSlots] = useState<SlotWithAvailability[]>([]);
@@ -112,6 +161,12 @@ export function Checkout() {
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingError, setBookingError] = useState<string | null>(null);
   const [paymentResult, setPaymentResult] = useState<'success' | 'failed' | null>(null);
+
+  // Coupon state
+  const [showCouponBox, setShowCouponBox] = useState(false);
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; label: string } | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
 
   // --- Vehicles State ---
   const [vehicles, setVehicles] = useState<Vehicle[]>(() => {
@@ -172,25 +227,34 @@ export function Checkout() {
     setNewModel('');
   };
 
-  // Compute start/end time
+  // Compute start/end time only when a valid entry time is selected
   const computeTimes = useCallback(() => {
-    const [timePart, ampm] = selectedTime.split(' ');
-    const [hourStr, minStr] = timePart.split(':');
-    let hour = parseInt(hourStr);
-    if (ampm === 'PM' && hour !== 12) hour += 12;
-    if (ampm === 'AM' && hour === 12) hour = 0;
+    const start = parseEntryDateTime(selectedDate, selectedTime);
+    if (!start) return null;
 
-    const start = new Date(selectedDate);
-    start.setHours(hour, parseInt(minStr), 0, 0);
-    
     const end = new Date(start);
     end.setHours(start.getHours() + durationHours);
-    
     return { start, end };
   }, [selectedDate, selectedTime, durationHours]);
 
-  const { start: startTime, end: endTime } = computeTimes();
-  const exitTimeStr = endTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+  const computedTimes = computeTimes();
+  const exitTimeStr = computedTimes
+    ? computedTimes.end.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })
+    : '';
+
+  // Clear invalid/past time or slot when date changes
+  useEffect(() => {
+    if (selectedTime && isTimeSlotPast(selectedTime, selectedDate)) {
+      setSelectedTime('');
+      setSelectedSlotId(null);
+    }
+  }, [selectedDate, selectedTime]);
+
+  useEffect(() => {
+    if (!hasValidTimeSelected) {
+      setSelectedSlotId(null);
+    }
+  }, [hasValidTimeSelected]);
 
   // Fetch available slots when facility/date/time changes
   useEffect(() => {
@@ -199,15 +263,27 @@ export function Checkout() {
     const fetchSlots = async () => {
       setLoadingSlots(true);
       try {
-        const { start, end } = computeTimes();
+        const times = computeTimes();
+        const queryStart = times
+          ? times.start
+          : new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate(), 23, 59, 0, 0);
+        const queryEnd = times
+          ? times.end
+          : new Date(queryStart.getTime() + durationHours * 3600 * 1000);
+
         const params: SlotAvailabilityParams = {
           facility_id: facilityId,
-          start_time: start.toISOString(),
-          end_time: end.toISOString(),
+          start_time: queryStart.toISOString(),
+          end_time: queryEnd.toISOString(),
         };
         const result = await SlotService.getAvailableSlots(params);
         setSlots(result);
-        
+
+        if (!hasValidTimeSelected) {
+          setSelectedSlotId(null);
+          return;
+        }
+
         // Clear selected slot if it's no longer available for the new date/time
         setSelectedSlotId(prev => {
           if (prev && !result.find(s => s.id === prev && s.isBookable)) {
@@ -216,7 +292,7 @@ export function Checkout() {
           return prev;
         });
 
-        // Auto-select pre-selected slot or first available
+        // Auto-select pre-selected slot only when valid time is active
         if (preSelectedSlotId) {
           const found = result.find(s => s.id === preSelectedSlotId && s.isBookable);
           if (found) setSelectedSlotId(found.id);
@@ -231,7 +307,7 @@ export function Checkout() {
     };
 
     fetchSlots();
-  }, [facilityId, selectedDate, selectedTime, durationHours]);
+  }, [facilityId, selectedDate, selectedTime, durationHours, hasValidTimeSelected]);
 
   // Selected slot info
   const selectedSlot = slots.find(s => s.id === selectedSlotId);
@@ -249,35 +325,89 @@ export function Checkout() {
     }
   } catch (e) {}
 
-  const hourlyRate = facilityPricing?.hourlyRate || basePricePerHour;
+  const hourlyRate = Number(
+    selectedSlot?.pricePerHour ?? (facilityPricing?.hourlyRate || basePricePerHour || 10)
+  );
   const minCharge = facilityPricing?.minimumCharge || 0;
   const maxCharge = facilityPricing?.dailyMaximum || Infinity;
   
-  // Calculate based on client config
+  // Calculate based on live slot rate / facility base rate
   let calculatedCharges = hourlyRate * durationHours;
   if (calculatedCharges < minCharge) calculatedCharges = minCharge;
   if (calculatedCharges > maxCharge && durationHours <= 24) calculatedCharges = maxCharge;
 
   const parkingCharges = Math.ceil(calculatedCharges * 100) / 100;
   const convenienceFee = 0; // Removed manual fee as requested
-  const totalAmount = parkingCharges + convenienceFee;
+
+  const COUPON_RULES: Record<string, { type: 'percent' | 'flat'; value: number; label: string }> = {
+    PARK10: { type: 'percent', value: 10, label: '10% off' },
+    FIRST20: { type: 'percent', value: 20, label: '20% off' },
+    SAVE20: { type: 'percent', value: 20, label: '20% off' },
+    WELCOME10: { type: 'flat', value: 10, label: '₹10 off' },
+    SAVE50: { type: 'flat', value: 50, label: '₹50 off' },
+  };
+
+  const couponDiscount = useMemo(() => {
+    if (!appliedCoupon) return 0;
+    const rule = COUPON_RULES[appliedCoupon.code];
+    if (!rule) return 0;
+    const rawDiscount = rule.type === 'percent'
+      ? Math.round(parkingCharges * (rule.value / 100) * 100) / 100
+      : rule.value;
+    const maxAllowed = parkingCharges > 1 ? Math.max(0, Math.round((parkingCharges - 1) * 100) / 100) : parkingCharges;
+    return Math.min(rawDiscount, maxAllowed);
+  }, [appliedCoupon, parkingCharges]);
+
+  const totalAmount = Math.max(0, Math.round((parkingCharges - couponDiscount + convenienceFee) * 100) / 100);
+
+  const handleApplyCoupon = (rawCode?: string) => {
+    const code = (rawCode ?? couponInput).trim().toUpperCase();
+    if (!code) {
+      setCouponError('Enter a coupon code');
+      return;
+    }
+    const rule = COUPON_RULES[code];
+    if (!rule) {
+      setCouponError('Invalid code. Try PARK10, FIRST20, WELCOME10, or SAVE50.');
+      return;
+    }
+    setCouponError(null);
+    setCouponInput(code);
+    setAppliedCoupon({ code, label: rule.label });
+  };
 
   // --- Step 2: Create Booking (PENDING_PAYMENT) ---
   const handleProceedToPayment = async () => {
+    if (!hasValidTimeSelected) {
+      setBookingError(
+        allTimesEndedForDate
+          ? 'Booking time for today has ended. Please book for a different date and time.'
+          : 'Please select a valid Entry Time before proceeding to payment.'
+      );
+      return;
+    }
     if (!selectedSlotId || !facilityId) return;
+
+    const times = computeTimes();
+    if (!times || times.start.getTime() <= Date.now()) {
+      setBookingError('Selected entry time has already passed. Please select a different date and time.');
+      setSelectedTime('');
+      setSelectedSlotId(null);
+      return;
+    }
 
     setBookingLoading(true);
     setBookingError(null);
 
     try {
-      const { start, end } = computeTimes();
       const booking = await BookingService.createBooking({
         facility_id: facilityId,
         floor_id: selectedSlot?.floorId || '',
         slot_id: selectedSlotId,
         vehicle_id: selectedVehicle?.id || 'demo-vehicle-id',
-        start_time: start.toISOString(),
-        end_time: end.toISOString(),
+        start_time: times.start.toISOString(),
+        end_time: times.end.toISOString(),
+        coupon_code: appliedCoupon?.code || undefined,
       });
       setCreatedBooking(booking);
       setStep(2);
@@ -342,7 +472,7 @@ export function Checkout() {
         modal: {
           ondismiss: function () {
             setBookingLoading(false);
-            setBookingError('Payment window closed. You can click Open Payment Window to complete payment.');
+            setBookingError('Payment paused. Your slot is reserved for 2 minutes — click Open Payment Window or pay from My Bookings.');
           }
         },
         theme: {
@@ -366,9 +496,9 @@ export function Checkout() {
     }
   };
 
-  // Payment TTL expired
+  // Payment TTL expired (2 minutes)
   const handlePaymentExpired = () => {
-    setBookingError('Payment window expired. Please create a new booking.');
+    setBookingError('Payment failed: 2-minute payment window expired and the slot is free again.');
     setCreatedBooking(null);
     setStep(1);
   };
@@ -431,11 +561,11 @@ export function Checkout() {
                 <p className="text-sm font-medium text-gray-500 mb-4">Date</p>
                 <div className="border border-gray-100 rounded-xl p-4">
                   <div className="flex items-center justify-between mb-4">
-                    <button onClick={handlePrevMonth} className="p-1 hover:bg-gray-100 rounded"><ChevronLeft className="w-4 h-4" /></button>
+                    <button type="button" aria-label="Previous month" onClick={handlePrevMonth} className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center p-1 hover:bg-gray-100 rounded"><ChevronLeft className="w-4 h-4" /></button>
                     <span className="font-bold text-gray-900">
                       {currentMonth.toLocaleString('default', { month: 'long', year: 'numeric' })}
                     </span>
-                    <button onClick={handleNextMonth} className="p-1 hover:bg-gray-100 rounded"><ChevronRight className="w-4 h-4" /></button>
+                    <button type="button" aria-label="Next month" onClick={handleNextMonth} className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center p-1 hover:bg-gray-100 rounded"><ChevronRight className="w-4 h-4" /></button>
                   </div>
                   <div className="grid grid-cols-7 gap-1 text-center text-xs mb-2 text-gray-500 font-medium">
                     <div>Mo</div><div>Tu</div><div>We</div><div>Th</div><div>Fr</div><div>Sa</div><div>Su</div>
@@ -449,7 +579,7 @@ export function Checkout() {
                       const isDisabled = isPast || isTooFar;
                       const isSelected = selectedDate.getTime() === d.getTime();
                       
-                      let className = "py-2 cursor-pointer rounded-full transition-colors ";
+                      let className = "min-h-[44px] sm:min-h-0 py-2 flex items-center justify-center cursor-pointer rounded-full transition-colors ";
                       if (isSelected) {
                         className += "bg-black text-white font-bold";
                       } else if (isDisabled) {
@@ -461,7 +591,12 @@ export function Checkout() {
                       }
                       
                       return (
-                        <div key={i} className={className} onClick={() => !isDisabled && setSelectedDate(d)}>
+                        <div key={i} className={className} onClick={() => {
+                          if (isDisabled) return;
+                          setSelectedDate(d);
+                          setSelectedTime('');
+                          setSelectedSlotId(null);
+                        }}>
                           {d.getDate()}
                         </div>
                       );
@@ -473,20 +608,9 @@ export function Checkout() {
               {/* Time Slots */}
               <div className="flex-[1.2]">
                 <p className="text-sm font-medium text-gray-500 mb-4">Entry Time</p>
-                <div className="grid grid-cols-3 gap-2">
-                  {['07:00 AM', '08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '01:00 PM', '02:00 PM', '03:00 PM', '04:00 PM', '05:00 PM', '06:00 PM', '07:00 PM', '08:00 PM', '09:00 PM'].map(time => {
-                    // Check if this time slot has already passed for today
-                    const isToday = selectedDate.toDateString() === new Date().toDateString();
-                    let isPast = false;
-                    if (isToday) {
-                      const [tp, ap] = time.split(' ');
-                      const [h, m] = tp.split(':').map(Number);
-                      let slotHour = h;
-                      if (ap === 'PM' && h !== 12) slotHour += 12;
-                      if (ap === 'AM' && h === 12) slotHour = 0;
-                      const now = new Date();
-                      isPast = slotHour <= now.getHours();
-                    }
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {ENTRY_TIME_SLOTS.map(time => {
+                    const isPast = isTimeSlotPast(time, selectedDate);
                     return (
                       <div 
                         key={time}
@@ -504,6 +628,32 @@ export function Checkout() {
                     );
                   })}
                 </div>
+                {allTimesEndedForDate ? (
+                  <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 font-semibold">
+                      <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
+                      <span>Booking time for today has ended. Please book for a different date and time.</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const tomorrow = new Date(today);
+                        tomorrow.setDate(today.getDate() + 1);
+                        setSelectedDate(tomorrow);
+                        setSelectedTime('');
+                        setSelectedSlotId(null);
+                      }}
+                      className="rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-red-700 transition"
+                    >
+                      Book for Tomorrow
+                    </button>
+                  </div>
+                ) : !selectedTime ? (
+                  <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-800 flex items-center gap-2">
+                    <Clock className="w-4 h-4 shrink-0 text-amber-600" />
+                    <span>Please select an Entry Time above to view exit time and unlock slots.</span>
+                  </div>
+                ) : null}
               </div>
             </div>
 
@@ -522,7 +672,15 @@ export function Checkout() {
                 </select>
               </div>
               <div className="text-right text-xs text-gray-500 font-medium mt-1">
-                Exit by <span className="text-gray-900 font-bold">{exitTimeStr}</span>
+                {hasValidTimeSelected && exitTimeStr ? (
+                  <>Exit by <span className="text-gray-900 font-bold">{exitTimeStr}</span></>
+                ) : (
+                  <span className="text-amber-600 font-semibold">
+                    {allTimesEndedForDate
+                      ? 'Today booking time ended — select another date'
+                      : 'Select entry time to see exit time'}
+                  </span>
+                )}
               </div>
             </div>
           </Card>
@@ -531,14 +689,29 @@ export function Checkout() {
           {facilityId && (
             <Card className="p-6">
               <h2 className="text-lg font-bold text-gray-900 mb-4">Available Slots</h2>
-              
-              <div className={hasDigitalTwin === false ? "hidden" : "block"}>
+
+              {!hasValidTimeSelected && (
+                <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-800 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+                  <span>
+                    {allTimesEndedForDate
+                      ? 'Booking time for today has ended. Please select a different date and time before picking a slot.'
+                      : 'Please select an Entry Time above before selecting a parking slot.'}
+                  </span>
+                </div>
+              )}
+
+              <div className={hasDigitalTwin === false ? "hidden" : !hasValidTimeSelected ? "opacity-55 pointer-events-none select-none" : "block"}>
                 <CustomerDigitalTwin 
                   facilityId={facilityId} 
                   slots={slots} 
-                  selectedSlotId={selectedSlotId} 
-                  onSlotSelect={setSelectedSlotId}
+                  selectedSlotId={hasValidTimeSelected ? selectedSlotId : null} 
+                  onSlotSelect={(id) => {
+                    if (!hasValidTimeSelected) return;
+                    setSelectedSlotId(id);
+                  }}
                   onHasTwin={setHasDigitalTwin}
+                  readOnly={!hasValidTimeSelected}
                 />
               </div>
 
@@ -564,15 +737,17 @@ export function Checkout() {
                         return (
                           <div
                             key={slot.id}
-                            onClick={() => !isUnavailable && setSelectedSlotId(slot.id)}
-                            className={`relative rounded-lg p-2 text-center text-xs font-bold transition-all cursor-pointer border ${
-                              isSelected
-                                ? 'bg-black text-white border-black shadow-md scale-105'
+                            onClick={() => hasValidTimeSelected && !isUnavailable && setSelectedSlotId(slot.id)}
+                            className={`relative rounded-lg p-2 text-center text-xs font-bold transition-all border ${
+                              !hasValidTimeSelected
+                                ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed opacity-60'
+                                : isSelected
+                                ? 'bg-black text-white border-black shadow-md scale-105 cursor-pointer'
                                 : isMaintenance
                                   ? 'bg-amber-50 text-amber-400 border-amber-200 cursor-not-allowed'
                                   : isUnavailable
                                     ? 'bg-red-50 text-red-300 border-red-100 cursor-not-allowed'
-                                    : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:border-emerald-400 hover:shadow-sm'
+                                    : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:border-emerald-400 hover:shadow-sm cursor-pointer'
                             }`}
                             title={
                               isMaintenance ? 'Under maintenance' :
@@ -727,13 +902,13 @@ export function Checkout() {
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+              className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm"
             >
               <motion.div
                 initial={{ scale: 0.8, opacity: 0, y: 30 }}
                 animate={{ scale: 1, opacity: 1, y: 0 }}
                 transition={{ type: 'spring', duration: 0.6, bounce: 0.3 }}
-                className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl overflow-hidden"
+                className="relative w-full max-w-lg min-h-dvh sm:min-h-0 sm:max-h-[90dvh] overflow-y-auto bg-white rounded-none sm:rounded-3xl shadow-2xl safe-bottom"
               >
                 {paymentResult === 'success' && confirmedBooking ? (
                   /* ─── SUCCESS STATE ─── */
@@ -831,10 +1006,20 @@ export function Checkout() {
                     </motion.div>
 
                     {/* Action Buttons */}
-                    <div className="flex gap-3">
+                    <div className="flex flex-wrap gap-2.5">
+                      {hasDigitalTwin !== false && (
+                        <Button
+                          variant="primary"
+                          className="flex-1 h-12 text-sm font-bold shadow-lg"
+                          onClick={() => setStep(4)}
+                        >
+                          <Navigation className="w-4 h-4 mr-2" />
+                          View 3D Twin Route
+                        </Button>
+                      )}
                       <Button
-                        variant="primary"
-                        className="flex-1 h-12 text-sm font-bold shadow-lg"
+                        variant={hasDigitalTwin !== false ? 'outline' : 'primary'}
+                        className="flex-1 h-12 text-sm font-bold"
                         onClick={() => navigate('/customer/bookings', { state: { selectBookingId: confirmedBooking.id } })}
                       >
                         <Ticket className="w-4 h-4 mr-2" />
@@ -895,17 +1080,40 @@ export function Checkout() {
         </div>
         )}
         
-        {/* Step 4 — Navigation */}
+        {/* Step 4 — 2-Stage Live Navigation (User GPS → Facility Gate → Indoor 3D Spot) */}
         {step === 4 && confirmedBooking && (
-        <div className="flex-[1.5] space-y-6">
-          <Card className="p-0 overflow-hidden h-[500px] relative">
-             <div className="absolute inset-0 bg-gray-900 flex items-center justify-center flex-col">
-               <Navigation className="w-16 h-16 text-brand-500 mb-4 animate-bounce" />
-               <h3 className="text-xl font-bold text-white mb-2">Navigating to Slot {confirmedBooking.slotName}</h3>
-               <p className="text-gray-400 text-sm">{confirmedBooking.floorName && `${confirmedBooking.floorName} • `}Follow the highlighted path</p>
-               <Button variant="primary" className="mt-8" onClick={() => navigate('/customer/bookings')}>View Ticket</Button>
-             </div>
-          </Card>
+        <div className="flex-1 w-full space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold text-gray-900">
+                Live Two-Stage Navigation to Spot {confirmedBooking.slotName}
+              </h2>
+              <p className="text-sm text-gray-500">
+                {confirmedBooking.facilityName} · Stage 1: GPS Route to Gate → Stage 2: Indoor 3D Bay Route
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <Button variant="primary" onClick={() => navigate('/customer/bookings', { state: { selectBookingId: confirmedBooking.id } })}>
+                <Ticket className="w-4 h-4 mr-2" />
+                View Full Ticket
+              </Button>
+              <Button variant="outline" onClick={() => navigate('/customer/search')}>
+                Done
+              </Button>
+            </div>
+          </div>
+
+          <LiveTwoStageNavigation
+            facilityId={facilityId}
+            facilityName={confirmedBooking.facilityName || facilityName}
+            slotId={confirmedBooking.slotId || selectedSlotId}
+            slotName={confirmedBooking.slotName}
+            floorName={confirmedBooking.floorName}
+            bookingId={confirmedBooking.id}
+            slots={slots}
+            onHasTwin={setHasDigitalTwin}
+            defaultStage="outdoor"
+          />
         </div>
         )}
 
@@ -935,15 +1143,13 @@ export function Checkout() {
               </div>
               <div className="flex justify-between items-center text-sm">
                 <span className="text-gray-500 font-medium">Entry Time</span>
-                <span className="text-gray-900 font-bold">{selectedTime}</span>
+                <span className={`font-bold ${hasValidTimeSelected ? 'text-gray-900' : 'text-amber-600'}`}>
+                  {hasValidTimeSelected ? selectedTime : 'Not selected'}
+                </span>
               </div>
               <div className="flex justify-between items-center text-sm">
                 <span className="text-gray-500 font-medium">Duration</span>
                 <span className="text-gray-900 font-bold">{durationHours} Hour{durationHours > 1 ? 's' : ''}</span>
-              </div>
-              <div className="flex justify-between items-center text-sm">
-                <span className="text-gray-500 font-medium">Exit Time</span>
-                <span className="text-gray-900 font-bold">{exitTimeStr}</span>
               </div>
               <div className="flex justify-between items-center text-sm">
                 <span className="text-gray-500 font-medium">Slot</span>
@@ -960,6 +1166,12 @@ export function Checkout() {
                 <span className="text-gray-500 font-medium">Parking Charges</span>
                 <span className="text-gray-900 font-bold">₹{parkingCharges.toFixed(2)}</span>
               </div>
+              {appliedCoupon && couponDiscount > 0 && (
+                <div className="flex justify-between items-center text-sm text-emerald-600">
+                  <span className="font-medium">Coupon ({appliedCoupon.code})</span>
+                  <span className="font-bold">-₹{couponDiscount.toFixed(2)}</span>
+                </div>
+              )}
               <div className="flex justify-between items-center text-sm">
                 <span className="text-gray-500 font-medium">Convenience Fee</span>
                 <span className="text-gray-900 font-bold">₹{convenienceFee.toFixed(2)}</span>
@@ -973,18 +1185,29 @@ export function Checkout() {
 
             <div className="space-y-3">
               {step === 1 ? (
-                <Button 
-                  variant="primary" 
-                  className="w-full h-12 text-base shadow-sm" 
-                  onClick={handleProceedToPayment}
-                  disabled={!selectedSlotId || bookingLoading || !facilityId}
-                >
-                  {bookingLoading ? (
-                    <><Loader2 className="w-4 h-4 animate-spin mr-2" /> Creating Booking...</>
-                  ) : (
-                    'Proceed to Payment'
+                <>
+                  <Button 
+                    variant="primary" 
+                    className="w-full h-12 text-base shadow-sm" 
+                    onClick={handleProceedToPayment}
+                    disabled={!hasValidTimeSelected || !selectedSlotId || bookingLoading || !facilityId}
+                  >
+                    {bookingLoading ? (
+                      <><Loader2 className="w-4 h-4 animate-spin mr-2" /> Creating Booking...</>
+                    ) : !hasValidTimeSelected ? (
+                      allTimesEndedForDate ? 'Book for Another Date & Time' : 'Select Entry Time First'
+                    ) : (
+                      'Proceed to Payment'
+                    )}
+                  </Button>
+                  {!hasValidTimeSelected && (
+                    <p className="text-[11px] font-medium text-center text-amber-700">
+                      {allTimesEndedForDate
+                        ? 'Today booking time has ended. Please pick another date & time.'
+                        : 'Select a valid entry time before picking a slot and paying.'}
+                    </p>
                   )}
-                </Button>
+                </>
               ) : (
                 <Button 
                   variant="primary" 
@@ -1002,9 +1225,73 @@ export function Checkout() {
                   )}
                 </Button>
               )}
-              <Button variant="outline" className="w-full h-12 bg-white">
-                <Ticket className="w-4 h-4 mr-2 text-gray-600" /> Apply Coupon
-              </Button>
+              {step === 1 && (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full h-12 bg-white"
+                    onClick={() => setShowCouponBox((prev) => !prev)}
+                  >
+                    <Ticket className="w-4 h-4 mr-2 text-gray-600" />
+                    {appliedCoupon ? `Coupon Applied: ${appliedCoupon.code} (-₹${couponDiscount.toFixed(0)})` : 'Apply Coupon'}
+                  </Button>
+
+                  {showCouponBox && (
+                    <div className="rounded-xl border border-gray-200 bg-gray-50 p-3 space-y-2.5">
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={couponInput}
+                          onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                          placeholder="Enter code (e.g. PARK10)"
+                          className="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-bold uppercase text-gray-900 outline-none focus:border-black"
+                        />
+                        {appliedCoupon ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAppliedCoupon(null);
+                              setCouponInput('');
+                              setCouponError(null);
+                            }}
+                            className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-100"
+                          >
+                            Remove
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleApplyCoupon()}
+                            className="rounded-lg bg-black px-3 py-1.5 text-xs font-bold text-white hover:bg-gray-800"
+                          >
+                            Apply
+                          </button>
+                        )}
+                      </div>
+                      {couponError && (
+                        <p className="text-[11px] font-medium text-red-600">{couponError}</p>
+                      )}
+                      <div className="flex flex-wrap gap-1.5">
+                        {(['PARK10', 'FIRST20', 'WELCOME10'] as const).map((code) => (
+                          <button
+                            key={code}
+                            type="button"
+                            onClick={() => handleApplyCoupon(code)}
+                            className={`rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
+                              appliedCoupon?.code === code
+                                ? 'border-emerald-600 bg-emerald-600 text-white'
+                                : 'border-gray-200 bg-white text-gray-700 hover:border-black'
+                            }`}
+                          >
+                            {code} ({COUPON_RULES[code].label})
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           </Card>
 
@@ -1044,7 +1331,7 @@ export function Checkout() {
       {/* Add Vehicle Modal */}
       <AnimatePresence>
         {isAddVehicleModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -1057,11 +1344,13 @@ export function Checkout() {
               initial={{ scale: 0.95, opacity: 0, y: 10 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 10 }}
-              className="relative w-full max-w-lg bg-white rounded-3xl p-6 md:p-8 shadow-2xl z-10 border border-gray-100"
+              className="relative w-full max-w-lg min-h-dvh sm:min-h-0 sm:max-h-[90dvh] overflow-y-auto bg-white rounded-none sm:rounded-3xl p-5 sm:p-6 md:p-8 shadow-2xl z-10 border-0 sm:border border-gray-100 safe-bottom"
             >
               <button
+                type="button"
+                aria-label="Close add vehicle modal"
                 onClick={() => setIsAddVehicleModalOpen(false)}
-                className="absolute top-6 right-6 p-2 rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors"
+                className="absolute top-4 right-4 sm:top-6 sm:right-6 min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-full hover:bg-gray-100 text-gray-400 hover:text-gray-700 transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
