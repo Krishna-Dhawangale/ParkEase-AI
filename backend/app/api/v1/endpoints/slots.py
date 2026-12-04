@@ -10,14 +10,18 @@ HTTP Status Codes:
     404  Not Found — slot not found
 """
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, delete
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
+import asyncio
 import logging
+import math
 
 from app.core.database import get_db
-from app.api.deps import get_current_user, ApiResponse
+from app.api.deps import get_current_user, get_optional_current_user, ApiResponse
+from app.ml.overstay_forecaster import infer_facility_type, predict_overstay
 from app.models.user import User
 from app.models.facility import Facility, Floor
 from app.models.slot import ParkingSlot
@@ -103,6 +107,14 @@ async def _auto_sync_twin_slots(db: AsyncSession, facility_id: str):
             elif "vip" in slot_data.get("type", ""): slot_type = "VIP"
             elif "bike" in slot_data.get("type", ""): slot_type = "MOTORCYCLE"
 
+            raw_slot_price = slot_data.get("price")
+            if raw_slot_price is None or (
+                float(raw_slot_price) in {90.0, 180.0} and float(facility.base_price_per_hour or 0) > 0 and slot_type != "VIP"
+            ):
+                resolved_slot_price = float(facility.base_price_per_hour or 10.0)
+            else:
+                resolved_slot_price = float(raw_slot_price)
+
             new_slot = ParkingSlot(
                 id=slot_id,
                 floor_id=floor_id,
@@ -110,7 +122,7 @@ async def _auto_sync_twin_slots(db: AsyncSession, facility_id: str):
                 name=slot_name,
                 status="AVAILABLE",
                 type=slot_type,
-                price_per_hour=slot_data.get("price", facility.base_price_per_hour),
+                price_per_hour=resolved_slot_price,
                 x=int(slot_data.get("x", 0)),
                 y=int(slot_data.get("y", 0)),
                 w=int(slot_data.get("width", 1)),
@@ -172,15 +184,24 @@ async def get_available_slots(
             vehicle_type=vehicle_type,
         )
 
+    facility_obj = await db.get(Facility, facility_id)
+    fac_base_rate = float(facility_obj.base_price_per_hour) if (facility_obj and facility_obj.base_price_per_hour is not None) else None
+
     slots_data = []
     for slot, is_bookable, floor_name in results:
+        slot_rate = slot.price_per_hour
+        if fac_base_rate is not None and (
+            slot_rate is None or (float(slot_rate) == 90.0 and fac_base_rate != 90.0 and str(slot.type or "").upper() != "VIP")
+        ):
+            slot_rate = fac_base_rate
+
         slots_data.append(
             SlotWithAvailability(
                 id=slot.id,
                 name=slot.name,
                 type=slot.type or "STANDARD",
                 status=slot.status or "AVAILABLE",
-                price_per_hour=slot.price_per_hour,
+                price_per_hour=slot_rate,
                 x=slot.x or 0,
                 y=slot.y or 0,
                 w=slot.w or 1,
@@ -260,4 +281,194 @@ async def get_slot_twin(
     return ApiResponse.ok(
         data=state,
         message="Digital Twin state retrieved",
+    )
+
+
+class SlotRecommendRequest(BaseModel):
+    facility_id: str
+    start_time: datetime
+    end_time: datetime
+    vehicle_type: Optional[str] = "CAR"
+    priority: Optional[str] = "balanced"  # balanced | fastest_exit | cheapest | lowest_risk
+
+
+PRIORITY_WEIGHTS = {
+    "balanced": (0.40, 0.25, 0.20, 0.15),
+    "fastest_exit": (0.20, 0.55, 0.10, 0.15),
+    "cheapest": (0.20, 0.15, 0.50, 0.15),
+    "lowest_risk": (0.65, 0.15, 0.10, 0.10),
+}
+
+
+@router.post(
+    "/recommend",
+    summary="AI Slot Recommender (Engine 03)",
+    description="Ranks available slots by 0-100 composite score combining LightGBM overstay risk, exit proximity, price fit, and vehicle type fit.",
+)
+async def recommend_slots(
+    payload: SlotRecommendRequest,
+    current_user: Optional[User] = Depends(get_optional_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if payload.end_time <= payload.start_time:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="end_time must be after start_time",
+        )
+
+    facility = await db.get(Facility, payload.facility_id)
+    if not facility:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Facility not found")
+
+    slot_repo = SlotRepository(db)
+    results = await slot_repo.get_available_slots(
+        facility_id=payload.facility_id,
+        floor_id=None,
+        start_time=payload.start_time,
+        end_time=payload.end_time,
+    )
+    if len(results) == 0:
+        await _auto_sync_twin_slots(db, payload.facility_id)
+        results = await slot_repo.get_available_slots(
+            facility_id=payload.facility_id,
+            floor_id=None,
+            start_time=payload.start_time,
+            end_time=payload.end_time,
+        )
+
+    free_rows = [(s, fn) for s, is_bookable, fn in results if is_bookable and s.status == "AVAILABLE"]
+    if not free_rows:
+        return ApiResponse.ok(
+            data={
+                "facility_id": payload.facility_id,
+                "facility_name": facility.name,
+                "priority": payload.priority or "balanced",
+                "recommendations": [],
+                "best_slot": None,
+            },
+            message="No available slots for the requested window",
+        )
+
+    floors_res = await db.execute(select(Floor).where(Floor.facility_id == payload.facility_id))
+    floors_by_id = {f.id: f for f in floors_res.scalars().all()}
+
+    exit_xy_by_floor = {}
+    for fid, fl in floors_by_id.items():
+        ex, ey = 0.0, 0.0
+        for obj in ((fl.layout_json or {}).get("objects") or []):
+            if str(obj.get("type", "")).lower() in ("exit-gate", "exit"):
+                ex = float(obj.get("x", 0) or 0) + float(obj.get("width", 0) or 0) / 2.0
+                ey = float(obj.get("y", 0) or 0) + float(obj.get("height", 0) or 0) / 2.0
+                break
+        exit_xy_by_floor[fid] = (ex, ey)
+
+    past_rate = 0.0
+    if current_user:
+        booking_repo = BookingRepository(db)
+        past_rate = await booking_repo.get_user_past_overstay_rate(current_user.id)
+
+    fac_type = infer_facility_type(facility.name)
+    now = datetime.now(timezone.utc)
+    priority_key = str(payload.priority or "balanced").lower()
+    w_risk, w_walk, w_price, w_type = PRIORITY_WEIGHTS.get(priority_key, PRIORITY_WEIGHTS["balanced"])
+
+    prices = [
+        float(s.price_per_hour if s.price_per_hour is not None else (facility.base_price_per_hour or 30.0))
+        for s, _ in free_rows
+    ]
+    min_price = min(prices)
+    max_price = max(prices)
+
+    dists = []
+    for s, _ in free_rows:
+        ex, ey = exit_xy_by_floor.get(s.floor_id, (0.0, 0.0))
+        dists.append(math.hypot(float(s.x or 0) - ex, float(s.y or 0) - ey))
+    max_dist = max(dists) if max(dists) > 0 else 1.0
+
+    veh_norm = str(payload.vehicle_type or "CAR").strip().upper()
+
+    def _build_recommendations_sync():
+        recs = []
+        for idx, (slot, floor_name) in enumerate(free_rows):
+            dist = dists[idx]
+            walk_norm = min(1.0, max(0.0, dist / max_dist)) if max_dist > 0 else 0.0
+            price = prices[idx]
+            price_fit = 1.0 if max_price == min_price else 1.0 - (price - min_price) / (max_price - min_price)
+
+            stype = str(slot.type or "STANDARD").upper()
+            if veh_norm in ("EV", "ELECTRIC") and stype == "EV":
+                type_fit = 1.0
+            elif veh_norm in ("MOTORCYCLE", "BIKE") and stype == "MOTORCYCLE":
+                type_fit = 1.0
+            elif veh_norm not in ("EV", "ELECTRIC", "MOTORCYCLE", "BIKE") and stype in ("STANDARD", "COMPACT", "VIP"):
+                type_fit = 1.0 if stype in ("STANDARD", "VIP") else 0.85
+            elif stype == "EV" and veh_norm not in ("EV", "ELECTRIC"):
+                type_fit = 0.5
+            else:
+                type_fit = 0.65
+
+            pred = predict_overstay(
+                start_time=payload.start_time,
+                end_time=payload.end_time,
+                facility_type=fac_type,
+                slot_type=stype,
+                dist_to_exit=max(10.0, dist),
+                user_past_overstay_rate=past_rate,
+                now=now,
+            )
+            risk = pred["risk_prob"]
+            raw_score = (
+                w_risk * (1.0 - risk)
+                + w_walk * (1.0 - walk_norm)
+                + w_price * price_fit
+                + w_type * type_fit
+            )
+            score = round(max(0.0, min(100.0, raw_score * 100.0)), 1)
+
+            walk_meters = round(max(12.0, dist * 0.45), 0)
+            risk_pct = round(risk * 100)
+            reason_parts = [
+                f"Low overstay risk ({risk_pct}%)" if risk_pct <= 25 else f"Overstay risk {risk_pct}% (upper +{int(round(pred['upper_bound_min']))}m)",
+                f"{int(walk_meters)}m to exit",
+                f"₹{int(round(price))}/hr",
+                f"{stype} bay",
+            ]
+            recs.append(
+                {
+                    "slot_id": slot.id,
+                    "slot_name": slot.name,
+                    "floor_id": slot.floor_id,
+                    "floor_name": floor_name or "",
+                    "slot_type": stype,
+                    "price_per_hour": round(price, 2),
+                    "score": score,
+                    "risk_prob": risk,
+                    "predicted_upper_min": pred["upper_bound_min"],
+                    "buffer_minutes": pred["buffer_minutes"],
+                    "dist_to_exit": round(dist, 2),
+                    "walk_distance_m": int(walk_meters),
+                    "reason": " · ".join(reason_parts),
+                    "score_breakdown": {
+                        "safety_factor": round((1.0 - risk) * 100, 1),
+                        "exit_proximity": round((1.0 - walk_norm) * 100, 1),
+                        "price_fit": round(price_fit * 100, 1),
+                        "type_fit": round(type_fit * 100, 1),
+                    },
+                }
+            )
+        return recs
+
+    recommendations = await asyncio.to_thread(_build_recommendations_sync)
+
+    recommendations.sort(key=lambda r: (-r["score"], r["risk_prob"], r["price_per_hour"]))
+
+    return ApiResponse.ok(
+        data={
+            "facility_id": payload.facility_id,
+            "facility_name": facility.name,
+            "priority": priority_key,
+            "recommendations": recommendations,
+            "best_slot": recommendations[0] if recommendations else None,
+        },
+        message=f"Ranked {len(recommendations)} available slots",
     )

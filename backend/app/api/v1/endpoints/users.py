@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List
 from app.core.database import get_db
@@ -10,11 +10,14 @@ router = APIRouter()
 
 @router.get("/", response_model=List[UserResponse])
 async def get_users(
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     current_user = Depends(require_role("SUPER_ADMIN")),
     db: AsyncSession = Depends(get_db),
 ):
     repo = UserRepository(db)
-    return await repo.get_all_users()
+    rows = await repo.get_all_users()
+    return rows[offset : offset + limit]
 
 @router.get("/me", response_model=UserResponse)
 async def get_me(

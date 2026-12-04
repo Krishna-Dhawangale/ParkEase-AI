@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List, Optional
 from datetime import datetime, timedelta, timezone
@@ -18,7 +18,7 @@ from app.core.security import generate_device_api_key, hash_device_key
 from app.models.user import User
 from app.models.booking import Booking
 from app.models.camera_calibration import CameraCalibration
-from app.repositories.facility_repository import FacilityRepository
+from app.repositories.facility_repository import FacilityRepository, invalidate_facility_cache
 from app.schemas.facility import FacilityResponse
 from app.services.self_healing_service import SelfHealingService, get_recent_conflicts
 from app.services.vision_twin_provider import (
@@ -36,6 +36,7 @@ from app.ml.overstay_forecaster import (
     load_or_train_artifact,
     predict_overstay,
 )
+import asyncio
 import base64
 import cv2
 import json
@@ -85,18 +86,25 @@ def _validate_stream_url(raw_url: str) -> str:
 
 @router.get("/", response_model=List[FacilityResponse])
 async def get_facilities(
+    response: Response,
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     viewer: Optional[User] = Depends(get_optional_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     repo = FacilityRepository(db)
-    facilities = await repo.get_all_facilities()
-    visible = [f for f in facilities if _can_view_nonpublic_facility(f, viewer)]
+    if viewer is None:
+        visible = await repo.get_live_facilities_cached()
+        response.headers["Cache-Control"] = "public, max-age=5"
+    else:
+        facilities = await repo.get_all_facilities()
+        visible = [f for f in facilities if _can_view_nonpublic_facility(f, viewer)]
+        response.headers["Cache-Control"] = "private, no-store"
     return visible[offset : offset + limit]
 
 @router.get("/nearby", response_model=List[FacilityResponse])
 async def get_nearby(
+    response: Response,
     lat: float = Query(..., ge=-90.0, le=90.0),
     lng: float = Query(..., ge=-180.0, le=180.0),
     radius: float = Query(default=5.0, gt=0.0, le=200.0),
@@ -104,6 +112,7 @@ async def get_nearby(
 ):
     repo = FacilityRepository(db)
     facilities = await repo.get_nearby_facilities(lat, lng, radius)
+    response.headers["Cache-Control"] = "public, max-age=5"
     return facilities
 
 @router.get("/{facility_id}", response_model=FacilityResponse)
@@ -628,22 +637,25 @@ async def get_facility_ai_forecast(
     )
     active_bookings = list(bk_res.scalars().all())
     fac_type = infer_facility_type(facility.name)
-    artifact = load_or_train_artifact()
 
-    # Evaluate overstay predictions for active/upcoming bookings
-    booking_preds = []
-    for b in active_bookings:
-        sl = slots_by_id.get(b.slot_id) if b.slot_id else None
-        pred = predict_overstay(
-            start_time=b.start_time,
-            end_time=b.end_time,
-            facility_type=fac_type,
-            slot_type=(sl.type if sl else "STANDARD") or "STANDARD",
-            dist_to_exit=float(abs(sl.x or 0) + abs(sl.y or 0)) if sl else 80.0,
-            now=now,
-            artifact=artifact,
-        )
-        booking_preds.append((b, sl, pred))
+    def _compute_forecast_batch():
+        artifact = load_or_train_artifact()
+        preds = []
+        for b in active_bookings:
+            sl = slots_by_id.get(b.slot_id) if b.slot_id else None
+            pred = predict_overstay(
+                start_time=b.start_time,
+                end_time=b.end_time,
+                facility_type=fac_type,
+                slot_type=(sl.type if sl else "STANDARD") or "STANDARD",
+                dist_to_exit=float(abs(sl.x or 0) + abs(sl.y or 0)) if sl else 80.0,
+                now=now,
+                artifact=artifact,
+            )
+            preds.append((b, sl, pred))
+        return artifact, preds
+
+    artifact, booking_preds = await asyncio.to_thread(_compute_forecast_batch)
 
     hourly_forecast = []
     for h_idx in range(12):

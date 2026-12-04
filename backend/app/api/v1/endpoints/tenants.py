@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import List
 from app.core.database import get_db
@@ -13,14 +13,19 @@ router = APIRouter()
 
 @router.get("/", response_model=List[TenantResponse])
 async def get_tenants(
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     current_user: User = Depends(require_role("SUPER_ADMIN")),
     db: AsyncSession = Depends(get_db),
 ):
     repo = TenantRepository(db)
-    return await repo.get_all_tenants()
+    rows = await repo.get_all_tenants()
+    return rows[offset : offset + limit]
 
 @router.get("/me/customers")
 async def get_tenant_customers(
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
@@ -48,7 +53,7 @@ async def get_tenant_customers(
             "account_status": user.account_status
         })
         
-    return {"data": result, "message": "Customers retrieved successfully"}
+    return {"data": result[offset : offset + limit], "message": "Customers retrieved successfully"}
 
 @router.get("/{tenant_id}", response_model=TenantResponse)
 async def get_tenant(

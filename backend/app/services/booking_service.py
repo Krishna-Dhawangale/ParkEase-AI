@@ -5,6 +5,7 @@ Orchestrates the complete booking lifecycle with structured logging.
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 from uuid import uuid4
+import asyncio
 import logging
 import secrets
 
@@ -203,7 +204,8 @@ class BookingService:
             fac_type = infer_facility_type(facility.name if facility else "")
             import math
             dist_est = float(math.hypot(slot.x or 0, slot.y or 0)) or 80.0
-            pred = predict_overstay(
+            pred = await asyncio.to_thread(
+                predict_overstay,
                 start_time=request.start_time,
                 end_time=request.end_time,
                 facility_type=fac_type,
@@ -324,11 +326,9 @@ class BookingService:
 
     async def get_my_bookings(self, user_id: str) -> MyBookingsResponse:
         """
-        Expire any timed-out PENDING_PAYMENT holds immediately, then fetch and categorize user bookings.
+        Fetch and categorize user bookings cleanly without full-table cleanup scans on reads
+        (lifespan TTL background loop runs BookingRepository.cleanup_stale() every 60s).
         """
-        cleaned = await self.booking_repo.cleanup_stale()
-        if cleaned > 0:
-            await self.db.commit()
         bookings = await self.booking_repo.get_user_bookings(user_id)
         now = datetime.now(timezone.utc)
 

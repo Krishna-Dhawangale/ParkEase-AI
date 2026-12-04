@@ -1,19 +1,56 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
-from typing import List, Optional
+from typing import Dict, List, Optional, Tuple
 import math
+import time
+from app.core.config import settings
 from app.models.facility import Facility, Floor
 from app.models.slot import ParkingSlot
+
+_CACHE_TTL_SECONDS = 5.0
+_LIVE_FACILITIES_CACHE: Optional[Tuple[float, List[Facility]]] = None
+
+
+def invalidate_facility_cache() -> None:
+    global _LIVE_FACILITIES_CACHE
+    _LIVE_FACILITIES_CACHE = None
+
 
 class FacilityRepository:
     def __init__(self, db: AsyncSession):
         self.db = db
 
     async def get_all_facilities(self) -> List[Facility]:
-        stmt = select(Facility).options(selectinload(Facility.floors).selectinload(Floor.slots))
+        stmt = (
+            select(Facility)
+            .options(selectinload(Facility.floors).selectinload(Floor.slots))
+            .order_by(Facility.created_at.desc())
+        )
         result = await self.db.execute(stmt)
-        return result.scalars().all()
+        return list(result.scalars().all())
+
+    async def get_live_facilities_cached(self) -> List[Facility]:
+        global _LIVE_FACILITIES_CACHE
+        now_mono = time.monotonic()
+        if (
+            not settings.DATABASE_URL.startswith("sqlite")
+            and _LIVE_FACILITIES_CACHE is not None
+            and (now_mono - _LIVE_FACILITIES_CACHE[0]) < _CACHE_TTL_SECONDS
+        ):
+            return _LIVE_FACILITIES_CACHE[1]
+
+        stmt = (
+            select(Facility)
+            .where(Facility.status.in_(["LIVE", "PUBLISHED"]))
+            .options(selectinload(Facility.floors).selectinload(Floor.slots))
+            .order_by(Facility.created_at.desc())
+        )
+        result = await self.db.execute(stmt)
+        rows = list(result.scalars().all())
+        if not settings.DATABASE_URL.startswith("sqlite"):
+            _LIVE_FACILITIES_CACHE = (now_mono, rows)
+        return rows
 
     async def get_by_id(self, facility_id: str) -> Optional[Facility]:
         stmt = select(Facility).where(Facility.id == facility_id).options(selectinload(Facility.floors).selectinload(Floor.slots))
@@ -58,10 +95,12 @@ class FacilityRepository:
     async def create_facility(self, facility: Facility) -> Facility:
         self.db.add(facility)
         await self.db.flush()
+        invalidate_facility_cache()
         return await self.get_by_id(facility.id)
 
     async def update_facility(self, facility: Facility) -> Facility:
         await self.db.flush()
+        invalidate_facility_cache()
         return await self.get_by_id(facility.id)
 
     async def delete_facility(self, facility_id: str) -> bool:

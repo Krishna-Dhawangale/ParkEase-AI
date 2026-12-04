@@ -1,6 +1,8 @@
 from fastapi import FastAPI, Depends, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from contextlib import asynccontextmanager
 import asyncio
@@ -99,7 +101,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Trusted hosts & strict CORS allow-list
+# Trusted hosts, GZip compression & strict CORS allow-list
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=settings.ALLOWED_HOSTS)
 app.add_middleware(
     CORSMiddleware,
@@ -177,5 +180,12 @@ async def retrain_overstay_model(
 
 
 @app.get("/health", tags=["Health Check"])
-async def health_check():
+async def health_check(db: AsyncSession = Depends(get_db)):
+    try:
+        await db.execute(text("SELECT 1"))
+    except Exception:
+        return JSONResponse(
+            status_code=503,
+            content={"status": "unhealthy", "project": settings.PROJECT_NAME, "version": settings.VERSION},
+        )
     return {"status": "healthy", "project": settings.PROJECT_NAME, "version": settings.VERSION}

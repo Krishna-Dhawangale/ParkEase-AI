@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Integer, Float, Boolean, DateTime, ForeignKey, JSON
+from sqlalchemy import Column, String, Integer, Float, Boolean, DateTime, ForeignKey, JSON, Index
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 from app.core.database import Base
@@ -24,8 +24,14 @@ class Facility(Base):
     status = Column(String, default="DRAFT")
     is_active = Column(Boolean, default=True)
     draft_digital_twin_json = Column(JSON, nullable=True) # Stores the complete TwinBuilderProject state for drafts
+    device_api_key_hash = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        Index("ix_facilities_status_created", "status", "created_at"),
+        Index("ix_facilities_tenant_status", "tenant_id", "status"),
+    )
 
     # Relationships
     tenant = relationship("Tenant", back_populates="facilities")

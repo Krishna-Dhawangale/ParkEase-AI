@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Integer, Float, DateTime, ForeignKey, CheckConstraint, UniqueConstraint
+from sqlalchemy import Column, String, Integer, Float, DateTime, ForeignKey, CheckConstraint, UniqueConstraint, Index
 from sqlalchemy.orm import relationship
 from datetime import datetime, timezone
 from app.core.database import Base
@@ -29,13 +29,15 @@ class ParkingSlot(Base):
     updated_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
     deleted_at = Column(DateTime(timezone=True), nullable=True)  # Soft delete
 
-    # Table-level constraints
+    # Table-level constraints and composite performance indexes
     __table_args__ = (
         CheckConstraint("price_per_hour IS NULL OR price_per_hour >= 0", name="chk_slot_price_positive"),
         UniqueConstraint("floor_id", "name", name="uq_slot_name_per_floor"),
+        Index("ix_parking_slots_facility_status", "facility_id", "status"),
+        Index("ix_parking_slots_facility_floor", "facility_id", "floor_id"),
     )
 
     # Relationships
     floor = relationship("Floor", back_populates="slots")
     facility = relationship("Facility", back_populates="slots")
-    bookings = relationship("Booking", back_populates="slot")
+    bookings = relationship("Booking", back_populates="slot", foreign_keys="Booking.slot_id")

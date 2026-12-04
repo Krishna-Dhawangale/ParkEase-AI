@@ -13,7 +13,7 @@ HTTP Status Codes:
     410  Gone — payment TTL expired
     422  Validation Error — schema validation failed
 """
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional
 
@@ -104,6 +104,8 @@ async def get_my_bookings(
     description="Returns all bookings for the authenticated client admin's facilities.",
 )
 async def get_tenant_bookings(
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -114,8 +116,9 @@ async def get_tenant_bookings(
     
     service = BookingService(db)
     result = await service.get_tenant_bookings(current_user.tenant_id)
+    page = result[offset : offset + limit]
     return ApiResponse.ok(
-        data=[r.model_dump(mode="json") for r in result],
+        data=[r.model_dump(mode="json") for r in page],
         message="Tenant bookings retrieved",
     )
 
