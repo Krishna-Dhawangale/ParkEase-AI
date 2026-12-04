@@ -55,9 +55,9 @@ export function OnboardingPage() {
         <table className="w-full text-sm text-left">
           <thead className="text-xs text-slate-500 dark:text-slate-400 uppercase bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
             <tr>
-              <th className="px-6 py-4 font-semibold tracking-wider min-w-[200px]">Organization</th>
-              <th className="px-6 py-4 font-semibold tracking-wider min-w-[150px]">Current Stage</th>
-              <th className="px-6 py-4 font-semibold tracking-wider min-w-[500px]">Pipeline Progress</th>
+              <th className="px-4 sm:px-6 py-4 font-semibold tracking-wider min-w-[160px] sm:min-w-[200px]">Organization</th>
+              <th className="px-4 sm:px-6 py-4 font-semibold tracking-wider min-w-[130px] sm:min-w-[150px]">Current Stage</th>
+              <th className="px-4 sm:px-6 py-4 font-semibold tracking-wider min-w-[320px] sm:min-w-[420px] lg:min-w-[500px]">Pipeline Progress</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200 dark:divide-slate-800">

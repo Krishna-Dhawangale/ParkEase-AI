@@ -21,14 +21,14 @@ export function SuperAdminLayout() {
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 selection:bg-brand-200 dark:selection:bg-brand-900/50">
       <SASidebar />
       
-      <div className="flex flex-col min-h-screen">
+      <div className="flex flex-col min-h-screen min-h-dvh min-w-0">
         <SAHeader />
         
         <main className={cn(
-          "flex-1 p-6 md:p-8 transition-all duration-300",
-          isCollapsed ? "ml-16" : "ml-64"
+          "flex-1 p-4 sm:p-6 md:p-8 transition-all duration-300 min-w-0",
+          isCollapsed ? "lg:ml-16" : "lg:ml-64"
         )}>
-          <div className="max-w-7xl mx-auto">
+          <div className="w-full max-w-7xl mx-auto min-w-0">
             <Outlet />
           </div>
         </main>

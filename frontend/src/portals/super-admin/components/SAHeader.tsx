@@ -9,7 +9,7 @@ import { SuperAdminService } from '../services/super-admin.service';
 import { ThemeToggle } from '../../../components/ui/ThemeToggle';
 
 export function SAHeader() {
-  const { isCollapsed } = useSASidebarStore();
+  const { isCollapsed, toggleCollapse, toggleMobile } = useSASidebarStore();
   const { user } = useAuthStore();
   const [unreadCount, setUnreadCount] = useState(0);
   const location = useLocation();
@@ -51,27 +51,34 @@ export function SAHeader() {
 
   return (
     <header className={cn(
-      "h-16 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-6 sticky top-0 z-20 transition-all duration-300",
-      isCollapsed ? "ml-16" : "ml-64"
+      "h-16 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 px-3 sm:px-6 sticky top-0 z-20 transition-all duration-300",
+      isCollapsed ? "lg:ml-16" : "lg:ml-64"
     )}>
       
       {/* Left side: Hamburger + Title */}
-      <div className="flex items-center gap-4 min-w-[250px]">
+      <div className="flex items-center gap-2 sm:gap-4 min-w-0 flex-1 md:flex-initial md:min-w-[200px]">
         <button 
-          className="text-slate-500 hover:text-slate-700 dark:text-slate-400 p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          type="button"
+          onClick={() => {
+            if (window.innerWidth < 1024) {
+              toggleMobile();
+            } else {
+              toggleCollapse();
+            }
+          }}
+          aria-label="Toggle Sidebar"
+          className="text-slate-500 hover:text-slate-700 dark:text-slate-400 min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
           title="Toggle Sidebar"
-          // We can wire this to toggleCollapse if needed for mobile, but on desktop it's already in sidebar.
-          // Including it here to match the requested design exactly.
         >
           <Menu className="h-5 w-5" />
         </button>
-        <div>
-          <h1 className="text-[15px] font-semibold text-slate-900 dark:text-white leading-tight">{title}</h1>
-          <p className="text-[12px] text-slate-500 dark:text-slate-400 leading-tight">{subtitle}</p>
+        <div className="min-w-0">
+          <h1 className="text-[15px] font-semibold text-slate-900 dark:text-white leading-tight truncate">{title}</h1>
+          <p className="hidden sm:block text-[12px] text-slate-500 dark:text-slate-400 leading-tight truncate">{subtitle}</p>
         </div>
       </div>
       {/* Global Search - Centered */}
-      <div className="flex-1 max-w-xl mx-4">
+      <div className="hidden md:block flex-1 max-w-xl mx-2 lg:mx-4 min-w-0">
         <div className="relative group">
           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
             <Search className="h-4 w-4 text-slate-400 group-focus-within:text-brand-600 transition-colors stroke-[1.5]" />
@@ -90,10 +97,14 @@ export function SAHeader() {
       </div>
 
       {/* Right Actions */}
-      <div className="flex items-center gap-4 min-w-[250px] justify-end">
+      <div className="flex items-center gap-1.5 sm:gap-4 shrink-0 justify-end">
         <ThemeToggle size="sm" />
 
-        <button className="relative p-2 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 rounded-full transition-colors focus:outline-none">
+        <button
+          type="button"
+          aria-label="View notifications"
+          className="relative min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center p-2 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 rounded-full transition-colors focus:outline-none"
+        >
           <span className="sr-only">View notifications</span>
           <Bell className="h-[18px] w-[18px] stroke-[1.5]" />
           {unreadCount > 0 && (
