@@ -6,16 +6,13 @@ from enum import Enum
 
 
 class BookingStatus(str, Enum):
-    """Booking lifecycle states (MVP — 5 states)."""
+    """Booking lifecycle states."""
     PENDING_PAYMENT = "PENDING_PAYMENT"
     CONFIRMED = "CONFIRMED"
     ACTIVE = "ACTIVE"
+    OVERSTAYING = "OVERSTAYING"
     COMPLETED = "COMPLETED"
     CANCELLED = "CANCELLED"
-
-    # Future lifecycle extensions (not implemented in MVP):
-    # CHECKED_IN = "CHECKED_IN"
-    # CHECKED_OUT = "CHECKED_OUT"
 
 
 class SlotPhysicalStatus(str, Enum):
@@ -71,4 +68,5 @@ ACTIVE_BOOKING_STATUSES = (
     BookingStatus.PENDING_PAYMENT,
     BookingStatus.CONFIRMED,
     BookingStatus.ACTIVE,
+    BookingStatus.OVERSTAYING,
 )

@@ -15,8 +15,8 @@
 const char* ssid = "ESP32test";
 const char* password = "esptest123";
 
-// Backend API URL (Replace with your computer's local IP address)
-const char* backend_url = "http://10.164.12.64:8000/api/v1/iot/verify";
+// Backend API URL (Updated to this PC's current Wi-Fi IPv4 address)
+const char* backend_url = "http://10.33.81.64:8000/api/v1/iot/verify";
 
 // Facility Settings
 const String FACILITY_API_NAME = "amazon";       // Must match backend exactly
@@ -387,16 +387,17 @@ void verifyOTP() {
   if (httpResponseCode > 0) {
     String response = http.getString();
 
-    StaticJsonDocument<256> respDoc;
+    StaticJsonDocument<384> respDoc;
     DeserializationError error = deserializeJson(respDoc, response);
 
     if (!error) {
       bool success = respDoc["success"];
       const char* message = respDoc["message"];
       const char* action = respDoc["action"];
+      const char* mode = respDoc["mode"] | "ENTRY";
 
       if (success && String(action) == "OPEN_GATE") {
-        openGateSequence();
+        openGateSequence(mode);
       } else {
         showDeniedMessage(message);
       }
@@ -412,14 +413,18 @@ void verifyOTP() {
 // ==========================================
 // GATE OPEN SEQUENCE (SUCCESS)
 // ==========================================
-void openGateSequence() {
+void openGateSequence(const char* mode) {
   currentState = STATE_GATE_OPEN;
 
   // Success flash
   lcd.clear();
   lcd.setCursor(0, 0);
   lcd.write(0); // checkmark
-  lcd.print(" OTP Verified!");
+  if (mode && String(mode) == "EXIT") {
+    lcd.print(" Exit Verified!");
+  } else {
+    lcd.print(" Entry Verified");
+  }
   lcd.setCursor(0, 1);
   lcd.print(" Access Granted ");
   delay(1500);
@@ -534,6 +539,17 @@ void showDeniedMessage(const char* message) {
     lcd.print(" Auth Failed");
     lcd.setCursor(0, 1);
     lcd.print(" Contact Admin  ");
+
+  } else if (msg.startsWith("Pay Rs.")) {
+    lcd.setCursor(0, 0);
+    lcd.write(1);
+    lcd.print(" Overstay Due! ");
+    lcd.setCursor(0, 1);
+    String line2 = msg + " in App";
+    if (line2.length() > 16) {
+      line2 = line2.substring(0, 16);
+    }
+    lcd.print(line2);
 
   } else {
     // Generic: API Offline, No WiFi, System Error

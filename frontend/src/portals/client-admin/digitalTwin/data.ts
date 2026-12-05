@@ -126,6 +126,7 @@ export type TwinObjectType =
   | 'road'
   | 'wall'
   | 'walkway'
+  | 'ramp'
   | 'entry-gate'
   | 'exit-gate'
   | 'barrier'
@@ -193,7 +194,15 @@ export interface TwinBuilderProject {
   mallName: string;
   parkingName: string;
   location: string;
-  canvas: { width: number; height: number; gridSize: number; shape?: 'rectangle' | 'circle' | 'diamond' | 'hexagon' | 'custom'; customShapePath?: string; };
+  canvas: {
+    width: number;
+    height: number;
+    gridSize: number;
+    shape?: 'rectangle' | 'circle' | 'diamond' | 'hexagon' | 'l-shape' | 'u-shape' | 'octagon' | 'custom';
+    customShapePath?: string;
+    rampStyle?: 'spiral' | 'straight' | 'custom';
+    rampSide?: 'east' | 'west' | 'south' | 'north';
+  };
   floors: TwinFloorPlan[];
   activeFloorId: string;
   lastSaved: string;
@@ -243,6 +252,7 @@ export const componentPalette: {
   { type: 'fire-extinguisher', label: 'Fire Extinguisher', layer: 'Objects', fill: '#fee2e2', stroke: '#ef4444', width: 36, height: 58 },
   { type: 'wall', label: 'Wall', layer: 'Walls', fill: '#d1d5db', stroke: '#6b7280', width: 260, height: 22 },
   { type: 'road', label: 'Road', layer: 'Roads', fill: '#e5e7eb', stroke: '#cbd5e1', width: 320, height: 94 },
+  { type: 'ramp', label: 'Connecting Ramp', layer: 'Roads', fill: '#dbeafe', stroke: '#3b82f6', width: 120, height: 94 },
   { type: 'walkway', label: 'Walkway', layer: 'Zones', fill: '#f3f4f6', stroke: '#d1d5db', status: 'walkway', width: 112, height: 230 },
   { type: 'arrow', label: 'Traffic Arrow', layer: 'Roads', fill: 'transparent', stroke: '#ffffff', width: 72, height: 34 },
   { type: 'text', label: 'Text', layer: 'Texts', fill: 'transparent', stroke: 'transparent', width: 118, height: 38 },

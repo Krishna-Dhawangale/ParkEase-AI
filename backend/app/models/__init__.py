@@ -5,6 +5,7 @@ from app.models.slot import ParkingSlot
 from app.models.vehicle import Vehicle
 from app.models.booking import Booking
 from app.models.payment import Payment
+from app.models.camera_calibration import CameraCalibration
 
 __all__ = [
     "Tenant",
@@ -15,4 +16,5 @@ __all__ = [
     "Vehicle",
     "Booking",
     "Payment",
+    "CameraCalibration",
 ]

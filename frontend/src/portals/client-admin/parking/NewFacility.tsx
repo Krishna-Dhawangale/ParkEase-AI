@@ -1,18 +1,22 @@
-import React, { useState } from 'react';
-import { GoogleMap, MarkerF } from '@react-google-maps/api';
+import React, { useEffect, useState } from 'react';
+import { MapContainer, TileLayer, Marker } from 'react-leaflet';
 import { useNavigate } from 'react-router-dom';
-import { useAuthStore, useTenantStore } from '../../../store';
+import { useAuthStore, useTenantStore, useThemeStore } from '../../../store';
 import { FacilityService, type SlotCategory } from './facility.service';
 import {
   Building2, MapPin, Clock, Layers, Phone, ChevronLeft,
   Plus, Minus, AlertCircle, CheckCircle2, Loader2, Search
 } from 'lucide-react';
-import usePlacesAutocomplete, {
-  getGeocode,
-  getLatLng,
-} from 'use-places-autocomplete';
 import { cn } from '../../../lib/utils';
-import { useGoogleMaps } from '../../../providers/GoogleMapsProvider';
+import { searchPlaces, type PlaceSuggestion } from '../../../lib/geo';
+import {
+  CARTO_ATTRIBUTION,
+  CARTO_DARK_URL,
+  CARTO_LIGHT_URL,
+  MapClickListener,
+  MapViewController,
+  createParkingPinIcon,
+} from '../../../components/map/leafletHelpers';
 
 const FACILITY_TYPES = [
   'Mall', 'Airport', 'Hospital', 'Hotel', 'University',
@@ -61,60 +65,49 @@ export default function NewFacility() {
   const navigate = useNavigate();
   const { user } = useAuthStore();
   const { currentTenant } = useTenantStore();
-  const { isLoaded } = useGoogleMaps();
+  const { theme } = useThemeStore();
 
-  const {
-    ready,
-    value: searchValue,
-    suggestions: { status: searchStatus, data: searchData },
-    setValue: setSearchValue,
-    clearSuggestions,
-    init
-  } = usePlacesAutocomplete({
-    requestOptions: {},
-    debounce: 300,
-    initOnMount: false,
-  });
+  const [searchValue, setSearchValue] = useState('');
+  const [searchResults, setSearchResults] = useState<PlaceSuggestion[]>([]);
 
-  React.useEffect(() => {
-    if (isLoaded) {
-      init();
+  useEffect(() => {
+    const query = searchValue.trim();
+    if (!query) {
+      setSearchResults([]);
+      return;
     }
-  }, [isLoaded, init]);
 
-  const handlePlaceSelect = async (val: string) => {
-    setSearchValue(val, false);
-    clearSuggestions();
-    
-    try {
-      const results = await getGeocode({ address: val });
-      const { lat, lng } = await getLatLng(results[0]);
-      
-      setLatitude(lat.toFixed(6));
-      setLongitude(lng.toFixed(6));
-      
-      const result = results[0];
-      const addressComponents = result.address_components;
-      
-      const getComp = (type: string) => addressComponents.find(c => c.types.includes(type))?.long_name || '';
-      
-      const foundCity = getComp('locality') || getComp('administrative_area_level_2');
-      const foundState = getComp('administrative_area_level_1');
-      const foundPin = getComp('postal_code');
-      const foundRoute = getComp('route');
-      const foundSubloc = getComp('sublocality');
-      
-      const fallbackAddress = [foundSubloc, foundRoute].filter(Boolean).join(', ') || val.split(',')[0];
-      
-      setAddress(fallbackAddress);
-      if (foundCity) setCity(foundCity);
-      if (foundState) setState(foundState);
-      if (foundPin) setPinCode(foundPin);
-      
-      setSearchValue('', false); // Clear search after picking
-    } catch (error) {
-      console.error('Error auto-filling location', error);
-    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const results = await searchPlaces(query, { lat: 21.1458, lon: 79.0882 }, 5);
+        if (!cancelled) {
+          setSearchResults(results);
+        }
+      } catch (err) {
+        console.warn('[NewFacility] searchPlaces failed:', err);
+        if (!cancelled) setSearchResults([]);
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchValue]);
+
+  const handlePlaceSelect = (item: PlaceSuggestion) => {
+    setLatitude(item.lat.toFixed(6));
+    setLongitude(item.lng.toFixed(6));
+
+    const fallbackAddress = item.street || item.name || item.address.split(',')[0];
+    setAddress(fallbackAddress);
+    if (item.city) setCity(item.city);
+    if (item.state) setState(item.state);
+    if (item.postcode) setPinCode(item.postcode);
+
+    setSearchValue('');
+    setSearchResults([]);
   };
 
   // ── Form state ────────────────────────────────────────────────────────────
@@ -291,21 +284,20 @@ export default function NewFacility() {
                   placeholder="e.g. VR Mall Nagpur..."
                   value={searchValue}
                   onChange={(e) => setSearchValue(e.target.value)}
-                  disabled={!ready}
                   className={`${inputCls} pl-9 border-brand-200 dark:border-brand-900/30 bg-brand-50/30 dark:bg-brand-900/10 focus:ring-brand-500`}
                 />
               </div>
-              {searchStatus === 'OK' && (
+              {searchResults.length > 0 && (
                 <div className="absolute z-50 w-full mt-1 bg-white dark:bg-slate-900 rounded-lg shadow-xl border border-slate-200 dark:border-slate-800 max-h-60 overflow-y-auto">
-                  {searchData.map(({ place_id, description, structured_formatting: { main_text, secondary_text } }) => (
+                  {searchResults.map((item) => (
                     <button
-                      key={place_id}
+                      key={item.id}
                       type="button"
-                      onClick={() => handlePlaceSelect(description)}
+                      onClick={() => handlePlaceSelect(item)}
                       className="w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors border-b border-slate-100 dark:border-slate-800 last:border-0"
                     >
-                      <div className="font-medium text-slate-900 dark:text-white text-sm">{main_text}</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate">{secondary_text}</div>
+                      <div className="font-medium text-slate-900 dark:text-white text-sm">{item.name}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate">{item.address}</div>
                     </button>
                   ))}
                 </div>
@@ -339,44 +331,45 @@ export default function NewFacility() {
             
             <div className="mt-4">
               <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2">Pinpoint Location on Map</p>
-              <div className="w-full h-[300px] rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 relative">
-                {isLoaded ? (
-                  <GoogleMap
-                    mapContainerStyle={{ width: '100%', height: '100%' }}
-                    center={{ lat: Number(latitude) || 21.1458, lng: Number(longitude) || 79.0882 }}
+              <div className="w-full h-[300px] rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 relative isolate">
+                <div className="w-full h-full relative z-0">
+                  <MapContainer
+                    center={[Number(latitude) || 21.1458, Number(longitude) || 79.0882]}
                     zoom={13}
-                    onClick={(e) => {
-                      if (e.latLng) {
-                        setLatitude(e.latLng.lat().toFixed(6));
-                        setLongitude(e.latLng.lng().toFixed(6));
-                      }
-                    }}
-                    options={{
-                      disableDefaultUI: true,
-                      zoomControl: true,
-                      streetViewControl: false,
-                    }}
+                    style={{ width: '100%', height: '100%' }}
+                    zoomControl={true}
                   >
-                    {(latitude && longitude) && (
-                      <MarkerF
-                        position={{ lat: Number(latitude), lng: Number(longitude) }}
+                    <TileLayer
+                      url={theme === 'dark' ? CARTO_DARK_URL : CARTO_LIGHT_URL}
+                      attribution={CARTO_ATTRIBUTION}
+                    />
+                    <MapViewController
+                      center={{ lat: Number(latitude) || 21.1458, lng: Number(longitude) || 79.0882 }}
+                    />
+                    <MapClickListener
+                      onClick={(lat, lng) => {
+                        setLatitude(lat.toFixed(6));
+                        setLongitude(lng.toFixed(6));
+                      }}
+                    />
+                    {latitude && longitude && (
+                      <Marker
+                        position={[Number(latitude), Number(longitude)]}
                         draggable={true}
-                        onDragEnd={(e) => {
-                          if (e.latLng) {
-                            setLatitude(e.latLng.lat().toFixed(6));
-                            setLongitude(e.latLng.lng().toFixed(6));
-                          }
+                        icon={createParkingPinIcon(theme === 'dark' ? '#7C3AED' : '#000000', 36)}
+                        eventHandlers={{
+                          dragend: (e) => {
+                            const pos = e.target.getLatLng();
+                            setLatitude(pos.lat.toFixed(6));
+                            setLongitude(pos.lng.toFixed(6));
+                          },
                         }}
                       />
                     )}
-                  </GoogleMap>
-                ) : (
-                  <div className="flex items-center justify-center w-full h-full text-slate-500 text-sm">
-                    Loading map...
-                  </div>
-                )}
-                {(!latitude || !longitude) && isLoaded && (
-                  <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-white dark:bg-slate-900 px-4 py-2 rounded-full shadow-lg border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 pointer-events-none">
+                  </MapContainer>
+                </div>
+                {(!latitude || !longitude) && (
+                  <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-white dark:bg-slate-900 px-4 py-2 rounded-full shadow-lg border border-slate-200 dark:border-slate-800 text-xs font-medium text-slate-700 dark:text-slate-300 pointer-events-none">
                     Click anywhere on the map to set location
                   </div>
                 )}

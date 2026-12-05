@@ -54,8 +54,8 @@ export function DigitalTwinsPage() {
       header: 'Scale',
       cell: (t) => (
         <div className="text-sm">
-          <div>{t.slots} Slots</div>
-          <div className="text-xs text-slate-500">{t.floors} Floors</div>
+          <div>{Array.isArray(t.slots) ? t.slots.length : t.slots} Slots</div>
+          <div className="text-xs text-slate-500">{Array.isArray(t.floors) ? t.floors.length : t.floors} Floors</div>
         </div>
       )
     },

@@ -1,44 +1,56 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  Brain, MapPin, Clock, TrendingUp, Leaf, Zap, Car, ChevronRight,
-  Info, Check, AlertTriangle, BarChart3, Star, IndianRupee, Navigation,
-  Shield, Cpu, ArrowRight, RefreshCw, ThumbsUp, ThumbsDown
+  Brain,
+  MapPin,
+  Clock,
+  TrendingUp,
+  Zap,
+  ChevronRight,
+  IndianRupee,
+  Cpu,
+  RefreshCw,
+  ShieldCheck,
+  Loader2,
+  AlertTriangle,
 } from 'lucide-react';
 import { RadialBarChart, RadialBar, ResponsiveContainer, PolarAngleAxis } from 'recharts';
-import { cn } from '../../lib/utils';
 import { useNavigate } from 'react-router-dom';
+import { ApiClient } from '../../lib/api-client';
+import { cn } from '../../lib/utils';
 
-const recommendation = {
-  slot: 'A-12',
-  floor: 'Ground Floor',
-  parking: 'Central Metro Parking Hub',
-  confidence: 96.2,
-  walkDistance: 180,
-  walkTime: 3,
-  expectedExit: '02:30 PM',
-  expectedCongestion: 'Low',
-  fuelSaved: 0.8,
-  co2Saved: 1.9,
-  estimatedCost: 120,
-  vehicleCompatible: true,
-  slotType: 'Standard',
-  reasons: [
-    { icon: '🎯', title: 'Optimal Location', desc: 'Closest to your destination within the facility. 180m walk — 3 minutes.', weight: 95 },
-    { icon: '📊', title: 'Low Congestion Zone', desc: 'Floor A has historically 23% less congestion during 12–2 PM slot.', weight: 87 },
-    { icon: '⚡', title: 'Fast Exit Route', desc: 'Direct exit path via Gate 1. Saves ~4 minutes during peak hours.', weight: 82 },
-    { icon: '🌿', title: 'Green Route', desc: 'Recommended route saves 0.8L fuel and 1.9kg CO₂ vs alternatives.', weight: 78 },
-    { icon: '🔒', title: 'High Security Zone', desc: 'Camera coverage density: 98%. Last 30 days: 0 incidents.', weight: 94 },
-  ],
-  alternativeSlots: [
-    { slot: 'B-07', confidence: 87, cost: 120, walk: 240, type: 'Standard' },
-    { slot: 'C-22', confidence: 79, cost: 100, walk: 380, type: 'Standard' },
-    { slot: 'A-15 (EV)', confidence: 91, cost: 140, walk: 200, type: 'EV' },
-  ],
-};
+type PriorityMode = 'balanced' | 'fastest_exit' | 'cheapest' | 'lowest_risk';
+
+interface RecommendedSlot {
+  slot_id: string;
+  slot_name: string;
+  floor_id: string;
+  floor_name: string;
+  slot_type: string;
+  price_per_hour: number;
+  score: number;
+  risk_prob: number;
+  predicted_upper_min: number;
+  buffer_minutes: number;
+  walk_distance_m: number;
+  reason: string;
+  score_breakdown: {
+    safety_factor: number;
+    exit_proximity: number;
+    price_fit: number;
+    type_fit: number;
+  };
+}
+
+const PRIORITY_OPTIONS: Array<{ key: PriorityMode; label: string; desc: string }> = [
+  { key: 'balanced', label: 'Balanced AI', desc: '40% safety · 25% exit · 20% price' },
+  { key: 'fastest_exit', label: 'Fastest Exit', desc: 'Prioritizes shortest walk/drive to gate' },
+  { key: 'cheapest', label: 'Cheapest', desc: 'Prioritizes lowest hourly rate' },
+  { key: 'lowest_risk', label: 'Lowest Risk', desc: 'Prioritizes minimal overstay conflict' },
+];
 
 function ConfidenceMeter({ value }: { value: number }) {
-  const data = [{ value, fill: value > 90 ? '#16A34A' : value > 70 ? '#F59E0B' : '#DC2626' }];
+  const data = [{ value, fill: value >= 80 ? '#16A34A' : value >= 60 ? '#F59E0B' : '#DC2626' }];
   return (
     <div className="relative w-32 h-32">
       <ResponsiveContainer width="100%" height="100%">
@@ -59,8 +71,8 @@ function ConfidenceMeter({ value }: { value: number }) {
         </RadialBarChart>
       </ResponsiveContainer>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-2xl font-bold text-txt-primary">{value}%</span>
-        <span className="text-[10px] text-txt-secondary">confidence</span>
+        <span className="text-2xl font-bold text-txt-primary">{Math.round(value)}%</span>
+        <span className="text-[10px] text-txt-secondary">AI score</span>
       </div>
     </div>
   );
@@ -68,12 +80,79 @@ function ConfidenceMeter({ value }: { value: number }) {
 
 export function AIRecommendationPage() {
   const navigate = useNavigate();
-  const [feedbackGiven, setFeedbackGiven] = useState<'up' | 'down' | null>(null);
-  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const handleRefresh = () => {
-    setIsRefreshing(true);
-    setTimeout(() => setIsRefreshing(false), 1500);
+  const [facilities, setFacilities] = useState<any[]>([]);
+  const [selectedFacilityId, setSelectedFacilityId] = useState<string>('');
+  const [priority, setPriority] = useState<PriorityMode>('balanced');
+  const [vehicleType, setVehicleType] = useState<string>('CAR');
+  const [durationHours, setDurationHours] = useState<number>(2);
+  const [recommendations, setRecommendations] = useState<RecommendedSlot[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    ApiClient.get<any[]>('/facilities/')
+      .then((list) => {
+        if (!active || !Array.isArray(list) || list.length === 0) return;
+        const preferred = list.find((f) => f.status === 'PUBLISHED' || f.status === 'LIVE') || list[0];
+        setFacilities(list);
+        setSelectedFacilityId(preferred.id);
+      })
+      .catch(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const fetchRecommendations = async (
+    facId = selectedFacilityId,
+    prio = priority,
+    veh = vehicleType,
+    dur = durationHours
+  ) => {
+    if (!facId) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const start = new Date(Date.now() + 10 * 60 * 1000);
+      const end = new Date(start.getTime() + dur * 60 * 60 * 1000);
+      const data = await ApiClient.post<any>('/slots/recommend', {
+        facility_id: facId,
+        start_time: start.toISOString(),
+        end_time: end.toISOString(),
+        vehicle_type: veh,
+        priority: prio,
+      });
+      setRecommendations(Array.isArray(data?.recommendations) ? data.recommendations : []);
+    } catch (err: any) {
+      setError(err?.message || 'Unable to compute AI recommendations.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedFacilityId) {
+      fetchRecommendations(selectedFacilityId, priority, vehicleType, durationHours);
+    }
+  }, [selectedFacilityId, priority, vehicleType, durationHours]);
+
+  const activeFacility = facilities.find((f) => f.id === selectedFacilityId);
+  const best = recommendations[0] || null;
+  const alternatives = recommendations.slice(1, 5);
+
+  const handleBookSlot = (slot: RecommendedSlot) => {
+    navigate('/customer/book', {
+      state: {
+        facilityId: selectedFacilityId,
+        facilityName: activeFacility?.name || 'Parking Facility',
+        basePricePerHour: activeFacility?.base_price_per_hour || slot.price_per_hour || 30,
+        selectedSlotId: slot.slot_id,
+      },
+    });
   };
 
   return (
@@ -82,268 +161,266 @@ export function AIRecommendationPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <div className="w-7 h-7 rounded-xl bg-brand/10 dark:bg-[var(--brand-light)]/10 flex items-center justify-center">
+            <div className="w-7 h-7 rounded-xl bg-brand/10 flex items-center justify-center">
               <Brain className="w-4 h-4 text-brand" />
             </div>
-            <span className="text-xs font-semibold text-brand uppercase tracking-wider">AI Recommendation Engine</span>
+            <span className="text-xs font-semibold text-brand uppercase tracking-wider">
+              Engine 03 · Conformal Recommender
+            </span>
           </div>
           <h1 className="text-2xl font-bold text-txt-primary tracking-tight">Your Optimal Slot</h1>
           <p className="text-sm text-txt-secondary mt-0.5">
-            ParkEase Neural Engine™ analyzed 847 parameters in 142ms
+            LightGBM overstay forecasting + exit distance + dynamic price scoring
           </p>
         </div>
-        <button onClick={handleRefresh} className="btn-secondary self-start sm:self-auto">
-          <RefreshCw className={cn('w-4 h-4', isRefreshing && 'animate-spin')} />
+
+        <button
+          type="button"
+          onClick={() => fetchRecommendations()}
+          disabled={loading || !selectedFacilityId}
+          className="btn-secondary self-start sm:self-auto flex items-center gap-2"
+        >
+          <RefreshCw className={cn('w-4 h-4', loading && 'animate-spin')} />
           Recalculate
         </button>
       </div>
 
-      {/* Main Recommendation Card */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="card overflow-hidden"
-      >
-        {/* Top gradient header */}
-        <div className="gradient-brand p-6 relative overflow-hidden">
-          <div className="absolute inset-0 overflow-hidden">
-            <div className="absolute -top-12 -right-12 w-40 h-40 rounded-full bg-white/10" />
-            <div className="absolute -bottom-8 -left-8 w-32 h-32 rounded-full bg-white/10" />
-          </div>
-          <div className="relative grid sm:grid-cols-2 gap-6 items-center">
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <span className="px-2.5 py-1 rounded-lg bg-white/20 text-txt-primary text-xs font-bold">
-                  🏆 Best Match
-                </span>
-                <span className="px-2.5 py-1 rounded-lg bg-white/20 text-txt-primary text-xs font-bold">
-                  {recommendation.slotType}
-                </span>
-              </div>
-              <div className="text-5xl font-bold text-txt-primary mb-1">Slot {recommendation.slot}</div>
-              <div className="text-txt-primary/80 font-semibold">{recommendation.floor}</div>
-              <div className="text-txt-primary/60 text-sm mt-1 flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5" />
-                {recommendation.parking}
-              </div>
-            </div>
-
-            {/* Confidence Meter */}
-            <div className="flex flex-col items-center sm:items-end">
-              <div className="bg-white/10 rounded-2xl p-4 flex flex-col items-center">
-                <ConfidenceMeter value={recommendation.confidence} />
-                <div className="mt-2 text-center">
-                  <div className="text-txt-primary font-bold text-sm">AI Confidence Score</div>
-                  <div className="text-txt-primary/60 text-xs">Excellent recommendation</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Stats grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-bdr">
-          {[
-            { icon: MapPin, label: 'Walk Distance', value: `${recommendation.walkDistance}m`, sub: `${recommendation.walkTime} min walk`, color: 'text-brand' },
-            { icon: Clock, label: 'Expected Exit', value: recommendation.expectedExit, sub: 'Today', color: 'text-blue-600 dark:text-blue-400' },
-            { icon: TrendingUp, label: 'Congestion', value: recommendation.expectedCongestion, sub: 'Predicted', color: 'text-green-600 dark:text-green-400' },
-            { icon: IndianRupee, label: 'Est. Cost', value: `₹${recommendation.estimatedCost}`, sub: 'for 2 hours', color: 'text-amber-600 dark:text-amber-400' },
-          ].map((stat, i) => (
-            <div key={stat.label} className="p-4 sm:p-5 flex flex-col items-center text-center">
-              <stat.icon className={cn('w-5 h-5 mb-2', stat.color)} />
-              <div className="text-lg font-bold text-txt-primary">{stat.value}</div>
-              <div className="text-xs font-medium text-txt-secondary">{stat.label}</div>
-              <div className="text-[11px] text-txt-secondary">{stat.sub}</div>
-            </div>
-          ))}
-        </div>
-
-        {/* Green savings */}
-        <div className="m-5 p-4 rounded-2xl bg-green-50 dark:bg-green-900/20 border border-green-100 dark:border-green-800/30">
-          <div className="flex items-center gap-2 mb-2">
-            <Leaf className="w-4 h-4 text-green-600 dark:text-green-400" />
-            <span className="text-sm font-bold text-green-700 dark:text-green-400">Environmental Impact</span>
-          </div>
-          <div className="grid grid-cols-3 gap-4">
-            {[
-              { label: 'Fuel Saved', value: `${recommendation.fuelSaved}L`, icon: '⛽' },
-              { label: 'CO₂ Saved', value: `${recommendation.co2Saved}kg`, icon: '🌿' },
-              { label: 'Green Score', value: '+12 pts', icon: '⭐' },
-            ].map(item => (
-              <div key={item.label} className="text-center">
-                <div className="text-xl">{item.icon}</div>
-                <div className="text-sm font-bold text-green-700 dark:text-green-400">{item.value}</div>
-                <div className="text-[11px] text-green-600/70">{item.label}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Action buttons */}
-        <div className="px-5 pb-5 flex flex-col sm:flex-row gap-3">
-          <button
-            onClick={() => navigate('/book')}
-            className="btn-primary flex-1 py-3"
-          >
-            <Zap className="w-4 h-4" />
-            Reserve Slot A-12
-          </button>
-          <button className="btn-secondary flex-1 py-3">
-            <Navigation className="w-4 h-4" />
-            Navigate There
-          </button>
-        </div>
-
-        {/* Feedback */}
-        <div className="px-5 pb-5 flex items-center gap-3">
-          <span className="text-xs text-txt-secondary">Was this recommendation helpful?</span>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setFeedbackGiven('up')}
-              className={cn(
-                'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border',
-                feedbackGiven === 'up'
-                  ? 'bg-green-50 border-green-200 text-green-600'
-                  : 'bg-white dark:bg-bg-secondary border-bdr text-txt-secondary'
-              )}
+      {/* Controls: Facility, Vehicle, Duration & Priority Pills */}
+      <div className="card p-4 space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-[11px] font-semibold uppercase text-txt-secondary mb-1">Facility</label>
+            <select
+              value={selectedFacilityId}
+              onChange={(e) => setSelectedFacilityId(e.target.value)}
+              className="w-full rounded-xl border border-bdr bg-bg-primary px-3 py-2 text-sm text-txt-primary"
             >
-              <ThumbsUp className="w-3.5 h-3.5" /> Yes
-            </button>
-            <button
-              onClick={() => setFeedbackGiven('down')}
-              className={cn(
-                'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border',
-                feedbackGiven === 'down'
-                  ? 'bg-red-50 border-red-200 text-red-600'
-                  : 'bg-white dark:bg-bg-secondary border-bdr text-txt-secondary'
-              )}
+              {facilities.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name} {f.city ? `(${f.city})` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold uppercase text-txt-secondary mb-1">Vehicle Type</label>
+            <select
+              value={vehicleType}
+              onChange={(e) => setVehicleType(e.target.value)}
+              className="w-full rounded-xl border border-bdr bg-bg-primary px-3 py-2 text-sm text-txt-primary"
             >
-              <ThumbsDown className="w-3.5 h-3.5" /> No
-            </button>
+              <option value="CAR">Standard Car / Sedan</option>
+              <option value="SUV">SUV</option>
+              <option value="EV">Electric Vehicle (EV)</option>
+              <option value="MOTORCYCLE">Motorcycle / Bike</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-[11px] font-semibold uppercase text-txt-secondary mb-1">Duration</label>
+            <select
+              value={durationHours}
+              onChange={(e) => setDurationHours(Number(e.target.value))}
+              className="w-full rounded-xl border border-bdr bg-bg-primary px-3 py-2 text-sm text-txt-primary"
+            >
+              <option value={1}>1 Hour</option>
+              <option value={2}>2 Hours</option>
+              <option value={3}>3 Hours</option>
+              <option value={4}>4 Hours</option>
+            </select>
           </div>
         </div>
-      </motion.div>
 
-      <div className="grid lg:grid-cols-2 gap-5">
-        {/* Explainable AI Panel */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.15 }}
-          className="card"
-        >
-          <div className="flex items-center gap-3 px-5 py-4 border-b border-bdr">
-            <div className="w-8 h-8 rounded-xl bg-brand/10 dark:bg-[var(--brand-light)]/10 flex items-center justify-center">
-              <Cpu className="w-4 h-4 text-brand" />
-            </div>
-            <div>
-              <h3 className="font-bold text-txt-primary text-sm">Explainable AI</h3>
-              <p className="text-[11px] text-txt-secondary">Why this slot was selected</p>
-            </div>
-          </div>
-          <div className="p-5 space-y-4">
-            {recommendation.reasons.map((reason, i) => (
-              <motion.div
-                key={reason.title}
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.2 + i * 0.08 }}
-                className="flex items-start gap-3"
+        {/* Priority Pills */}
+        <div>
+          <span className="block text-[11px] font-semibold uppercase text-txt-secondary mb-2">
+            Optimization Priority
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {PRIORITY_OPTIONS.map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setPriority(opt.key)}
+                className={cn(
+                  'px-3.5 py-2 rounded-xl text-xs font-semibold border transition text-left',
+                  priority === opt.key
+                    ? 'bg-brand text-white border-brand shadow-sm'
+                    : 'bg-bg-primary text-txt-primary border-bdr hover:bg-bg-secondary'
+                )}
               >
-                <span className="text-xl flex-shrink-0">{reason.icon}</span>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between mb-1">
-                    <p className="text-sm font-semibold text-txt-primary">{reason.title}</p>
-                    <span className="text-xs font-bold text-brand">{reason.weight}%</span>
-                  </div>
-                  <p className="text-xs text-txt-secondary leading-relaxed">{reason.desc}</p>
-                  <div className="mt-2 h-1.5 bg-[var(--border)] dark:bg-bg-secondary rounded-full overflow-hidden">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${reason.weight}%` }}
-                      transition={{ delay: 0.3 + i * 0.08, duration: 0.6 }}
-                      className="h-full rounded-full bg-brand"
-                    />
-                  </div>
+                <div>{opt.label}</div>
+                <div className={cn('text-[10px] font-normal', priority === opt.key ? 'text-white/80' : 'text-txt-secondary')}>
+                  {opt.desc}
                 </div>
-              </motion.div>
+              </button>
             ))}
           </div>
-        </motion.div>
-
-        {/* Alternative Slots */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="space-y-5"
-        >
-          <div className="card">
-            <div className="flex items-center gap-3 px-5 py-4 border-b border-bdr">
-              <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center">
-                <BarChart3 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              </div>
-              <div>
-                <h3 className="font-bold text-txt-primary text-sm">Alternative Slots</h3>
-                <p className="text-[11px] text-txt-secondary">Other AI suggestions</p>
-              </div>
-            </div>
-            <div className="p-4 space-y-3">
-              {recommendation.alternativeSlots.map((alt, i) => (
-                <div key={alt.slot} className="flex items-center gap-3 p-3 rounded-xl bg-bg-primary hover:bg-[var(--bg-secondary)] dark:hover:bg-[var(--border)] transition-colors cursor-pointer">
-                  <div className="w-8 h-8 rounded-xl bg-bg-card border border-bdr flex items-center justify-center">
-                    <span className="text-xs font-bold text-brand">#{i + 2}</span>
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-txt-primary">Slot {alt.slot}</span>
-                      {alt.type !== 'Standard' && (
-                        <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-600">⚡ {alt.type}</span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-3 mt-0.5">
-                      <span className="text-[11px] text-txt-secondary">{alt.confidence}% confidence</span>
-                      <span className="text-[11px] text-txt-secondary">{alt.walk}m walk</span>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-sm font-bold text-txt-primary">₹{alt.cost}</div>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-txt-secondary" />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Vehicle Compatibility */}
-          <div className="card p-5">
-            <h3 className="font-bold text-txt-primary text-sm mb-4">Vehicle Compatibility</h3>
-            <div className="space-y-2">
-              {[
-                { label: 'Vehicle: KA 05 MN 4521', compatible: true },
-                { label: 'Sedan compatible', compatible: true },
-                { label: 'Standard width (2.5m)', compatible: true },
-                { label: 'Height clearance (2.2m)', compatible: true },
-                { label: 'EV charging needed', compatible: false },
-              ].map(item => (
-                <div key={item.label} className="flex items-center gap-2.5">
-                  <div className={cn(
-                    'w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0',
-                    item.compatible ? 'bg-green-50 dark:bg-green-900/20' : 'bg-bg-primary dark:bg-bg-secondary'
-                  )}>
-                    {item.compatible ? (
-                      <Check className="w-3 h-3 text-green-600 dark:text-green-400" />
-                    ) : (
-                      <AlertTriangle className="w-3 h-3 text-txt-secondary" />
-                    )}
-                  </div>
-                  <span className={cn('text-xs', item.compatible ? 'text-txt-primary' : 'text-txt-secondary')}>{item.label}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </motion.div>
+        </div>
       </div>
+
+      {loading ? (
+        <div className="card p-14 flex flex-col items-center justify-center gap-3">
+          <Loader2 className="w-8 h-8 animate-spin text-brand" />
+          <p className="text-sm text-txt-secondary">Running LightGBM overstay risk &amp; spatial scoring...</p>
+        </div>
+      ) : error || !best ? (
+        <div className="card p-10 text-center space-y-2">
+          <AlertTriangle className="w-8 h-8 text-amber-500 mx-auto" />
+          <div className="font-bold text-txt-primary">{error || 'No open slots found for this window'}</div>
+          <p className="text-xs text-txt-secondary">Try switching facility or booking window.</p>
+        </div>
+      ) : (
+        <>
+          {/* Main Best Match Card */}
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="card overflow-hidden"
+          >
+            <div className="gradient-brand p-6 relative overflow-hidden">
+              <div className="relative grid sm:grid-cols-2 gap-6 items-center">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2 mb-3">
+                    <span className="px-2.5 py-1 rounded-lg bg-white/20 text-txt-primary text-xs font-bold">
+                      Best Match ({PRIORITY_OPTIONS.find((p) => p.key === priority)?.label})
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg bg-white/20 text-txt-primary text-xs font-bold">
+                      {best.slot_type}
+                    </span>
+                  </div>
+                  <div className="text-5xl font-bold text-txt-primary mb-1">Slot {best.slot_name}</div>
+                  <div className="text-txt-primary/80 font-semibold">{best.floor_name}</div>
+                  <div className="text-txt-primary/70 text-sm mt-1 flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5" />
+                    {activeFacility?.name}
+                  </div>
+                  <div className="mt-3 rounded-xl bg-black/15 px-3 py-2 text-xs text-txt-primary/90">
+                    {best.reason}
+                  </div>
+                </div>
+
+                <div className="flex flex-col items-center sm:items-end">
+                  <div className="bg-white/10 rounded-2xl p-4 flex flex-col items-center">
+                    <ConfidenceMeter value={best.score} />
+                    <div className="mt-2 text-center">
+                      <div className="text-txt-primary font-bold text-sm">Composite AI Score</div>
+                      <div className="text-txt-primary/70 text-xs">
+                        Upper overstay bound: +{Math.round(best.predicted_upper_min)}m
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 divide-x divide-y sm:divide-y-0 divide-bdr">
+              {[
+                { icon: MapPin, label: 'Exit Distance', value: `${best.walk_distance_m}m`, sub: 'Nearest exit', color: 'text-brand' },
+                { icon: ShieldCheck, label: 'Overstay Risk', value: `${Math.round(best.risk_prob * 100)}%`, sub: `Buffer +${best.buffer_minutes}m`, color: 'text-emerald-600 dark:text-emerald-400' },
+                { icon: TrendingUp, label: 'Calibrated Upper', value: `+${best.predicted_upper_min.toFixed(1)}m`, sub: '90% conformal bound', color: 'text-blue-600 dark:text-blue-400' },
+                { icon: IndianRupee, label: 'Est. Total', value: `₹${Math.round(best.price_per_hour * durationHours)}`, sub: `₹${best.price_per_hour}/hr × ${durationHours}h`, color: 'text-amber-600 dark:text-amber-400' },
+              ].map((stat) => (
+                <div key={stat.label} className="p-4 sm:p-5 flex flex-col items-center text-center">
+                  <stat.icon className={cn('w-5 h-5 mb-2', stat.color)} />
+                  <div className="text-lg font-bold text-txt-primary">{stat.value}</div>
+                  <div className="text-xs font-medium text-txt-secondary">{stat.label}</div>
+                  <div className="text-[11px] text-txt-secondary">{stat.sub}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="px-5 py-4 flex flex-col sm:flex-row gap-3 border-t border-bdr">
+              <button
+                type="button"
+                onClick={() => handleBookSlot(best)}
+                className="btn-primary flex-1 py-3 flex items-center justify-center gap-2"
+              >
+                <Zap className="w-4 h-4" />
+                Reserve Slot {best.slot_name} (One-Click Handoff)
+              </button>
+            </div>
+          </motion.div>
+
+          <div className="grid lg:grid-cols-2 gap-5">
+            {/* Explainable Breakdown */}
+            <div className="card">
+              <div className="flex items-center gap-3 px-5 py-4 border-b border-bdr">
+                <div className="w-8 h-8 rounded-xl bg-brand/10 flex items-center justify-center">
+                  <Cpu className="w-4 h-4 text-brand" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-txt-primary text-sm">Explainable Scoring Breakdown</h3>
+                  <p className="text-[11px] text-txt-secondary">Live feature weights for {best.slot_name}</p>
+                </div>
+              </div>
+              <div className="p-5 space-y-4">
+                {[
+                  { title: 'Safety / Low Overstay Risk', val: best.score_breakdown.safety_factor, desc: `LightGBM classifier predicts ${Math.round(best.risk_prob * 100)}% risk of >10 min overstay.` },
+                  { title: 'Exit Gate Proximity', val: best.score_breakdown.exit_proximity, desc: `Estimated ${best.walk_distance_m}m route to the floor exit.` },
+                  { title: 'Price Competitiveness', val: best.score_breakdown.price_fit, desc: `Hourly rate ₹${best.price_per_hour}/hr compared against other free slots.` },
+                  { title: 'Vehicle / Bay Compatibility', val: best.score_breakdown.type_fit, desc: `Matched ${best.slot_type} bay for ${vehicleType}.` },
+                ].map((item) => (
+                  <div key={item.title} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs font-semibold">
+                      <span className="text-txt-primary">{item.title}</span>
+                      <span className="text-brand">{item.val}%</span>
+                    </div>
+                    <p className="text-[11px] text-txt-secondary">{item.desc}</p>
+                    <div className="h-1.5 rounded-full bg-bg-secondary overflow-hidden">
+                      <div className="h-full rounded-full bg-brand" style={{ width: `${item.val}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Alternative Slots */}
+            <div className="card">
+              <div className="flex items-center gap-3 px-5 py-4 border-b border-bdr">
+                <div className="w-8 h-8 rounded-xl bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center">
+                  <Clock className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-txt-primary text-sm">Alternative AI Picks</h3>
+                  <p className="text-[11px] text-txt-secondary">Click any bay to book immediately</p>
+                </div>
+              </div>
+              <div className="p-4 space-y-2.5">
+                {alternatives.length === 0 ? (
+                  <p className="text-xs text-txt-secondary text-center py-8">No additional free slots in this facility.</p>
+                ) : (
+                  alternatives.map((alt, i) => (
+                    <button
+                      key={alt.slot_id}
+                      type="button"
+                      onClick={() => handleBookSlot(alt)}
+                      className="w-full text-left flex items-center gap-3 p-3 rounded-xl bg-bg-primary hover:bg-bg-secondary border border-transparent hover:border-bdr transition"
+                    >
+                      <div className="w-8 h-8 rounded-xl bg-bg-card border border-bdr flex items-center justify-center shrink-0">
+                        <span className="text-xs font-bold text-brand">#{i + 2}</span>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-bold text-txt-primary">Slot {alt.slot_name}</span>
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-500/15 text-blue-500">
+                            {alt.slot_type}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-txt-secondary truncate">{alt.reason}</div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-xs font-bold text-emerald-500">{Math.round(alt.score)} pts</div>
+                        <div className="text-xs font-semibold text-txt-primary">₹{alt.price_per_hour}/hr</div>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-txt-secondary shrink-0" />
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

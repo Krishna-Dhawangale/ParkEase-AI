@@ -69,14 +69,20 @@ const AdminNavbar = () => {
 
   const tenantId = user?.tenantId || currentTenant?.id;
 
-  // Load this tenant's facilities
+  // Load this tenant's facilities and keep activeFacility aligned with ?facilityId=
   useEffect(() => {
     if (!tenantId) return;
     FacilityService.getByTenant(tenantId).then(facs => {
       setFacilities(facs);
-      if (facs.length > 0 && !activeFacility) setActiveFacility(facs[0]);
+      const urlFacilityId = new URLSearchParams(location.search).get('facilityId');
+      const matchedFromUrl = urlFacilityId ? facs.find(f => f.id === urlFacilityId) : undefined;
+      if (matchedFromUrl && activeFacility?.id !== matchedFromUrl.id) {
+        setActiveFacility(matchedFromUrl);
+      } else if (facs.length > 0 && !activeFacility) {
+        setActiveFacility(facs[0]);
+      }
     }).catch(() => {/* ignore */});
-  }, [tenantId]);
+  }, [tenantId, location.search]);
 
   const breadcrumbs = getBreadcrumbs(location.pathname);
 
@@ -151,7 +157,12 @@ const AdminNavbar = () => {
                   {facilities.map(fac => (
                     <DropdownMenu.Item
                       key={fac.id}
-                      onSelect={() => setActiveFacility(fac)}
+                      onSelect={() => {
+                        setActiveFacility(fac);
+                        if (location.pathname.includes('/digital-twin')) {
+                          navigate(`/admin/digital-twin?facilityId=${fac.id}`);
+                        }
+                      }}
                       className={cn(
                         "mx-1.5 flex cursor-pointer flex-col rounded-lg px-3 py-2 text-sm outline-none transition-colors",
                         activeFacility?.id === fac.id

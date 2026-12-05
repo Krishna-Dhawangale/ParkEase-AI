@@ -109,7 +109,9 @@ export function SuperAdminDashboard() {
       
       <div className="flex items-center justify-between text-[11px] text-slate-400 border-t border-slate-200 pt-4 pb-4">
         <div>© 2026 ParkEase AI. All rights reserved.</div>
-        <div>Need help? <Link to="/super-admin/support" className="text-brand-600 hover:underline">Contact Support</Link></div>
+        {import.meta.env.VITE_ENABLE_SA_SCAFFOLD === 'true' && (
+          <div>Need help? <Link to="/super-admin/support" className="text-brand-600 hover:underline">Contact Support</Link></div>
+        )}
       </div>
     </div>
   );

@@ -149,11 +149,11 @@ export function FacilityReviewPage() {
               </div>
               <div>
                 <span className="block text-xs font-medium text-slate-500 uppercase tracking-wider mb-1">Capacity</span>
-                <span className="text-sm font-medium text-slate-900 dark:text-white">{facility.slots} Slots</span>
+                <span className="text-sm font-medium text-slate-900 dark:text-white">{Array.isArray(facility.slots) ? facility.slots.length : facility.slots} Slots</span>
               </div>
               <div>
                 <span className="block text-xs font-medium text-slate-500 uppercase tracking-wider mb-1">Floors</span>
-                <span className="text-sm font-medium text-slate-900 dark:text-white">{facility.floors} Floors</span>
+                <span className="text-sm font-medium text-slate-900 dark:text-white">{Array.isArray(facility.floors) ? facility.floors.length : facility.floors} Floors</span>
               </div>
             </div>
           </div>

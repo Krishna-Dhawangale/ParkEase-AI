@@ -49,6 +49,7 @@ class FacilityCreate(FacilityBase):
 class FacilityResponse(FacilityBase):
     id: str
     tenant_id: str
+    address_json: Optional[Dict[str, Any]] = None
     floors: Optional[List[FloorSchema]] = []
 
     class Config:

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { LocationData } from '../types/location';
+import { reverseGeocode } from '../lib/geo';
 
 interface LocationStore {
   location: LocationData | null;
@@ -91,28 +92,12 @@ export const useLocationStore = create<LocationStore>()(
               let name = 'Current Location';
               let address = 'Unknown location';
 
-              if (window.google && window.google.maps) {
-                try {
-                  const geocoder = new window.google.maps.Geocoder();
-                  const response = await geocoder.geocode({ location: { lat: latitude, lng: longitude } });
-                  if (response.results && response.results.length > 0) {
-                    const result = response.results[0];
-                    const addressComponents = result.address_components;
-                    const locality = addressComponents.find(c => c.types.includes('locality'))?.short_name;
-                    const sublocality = addressComponents.find(c => c.types.includes('sublocality'))?.short_name;
-                    
-                    if (sublocality && locality) {
-                      name = `${sublocality}, ${locality}`;
-                    } else if (locality) {
-                      name = locality;
-                    } else {
-                      name = result.formatted_address.split(',')[0];
-                    }
-                    address = result.formatted_address;
-                  }
-                } catch (err) {
-                  console.warn('Reverse geocoding failed', err);
-                }
+              try {
+                const geocoded = await reverseGeocode(latitude, longitude);
+                if (geocoded?.name) name = geocoded.name;
+                if (geocoded?.address) address = geocoded.address;
+              } catch (err) {
+                console.warn('Reverse geocoding failed', err);
               }
 
               set({

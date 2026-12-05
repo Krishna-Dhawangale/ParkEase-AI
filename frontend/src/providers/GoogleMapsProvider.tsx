@@ -1,6 +1,5 @@
-import React, { createContext, useContext } from 'react';
+import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
-import { useJsApiLoader } from '@react-google-maps/api';
 
 interface GoogleMapsContextType {
   isLoaded: boolean;
@@ -9,22 +8,17 @@ interface GoogleMapsContextType {
 
 const GoogleMapsContext = createContext<GoogleMapsContextType | undefined>(undefined);
 
-const LIBRARIES: ('places' | 'geometry' | 'drawing')[] = ['places', 'geometry'];
-const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
-
 interface GoogleMapsProviderProps {
   children: ReactNode;
 }
 
+/**
+ * Legacy provider retained as a lightweight no-op wrapper after migrating
+ * maps and geocoding to Leaflet + OpenStreetMap (Photon, Nominatim, OSRM).
+ */
 export function GoogleMapsProvider({ children }: GoogleMapsProviderProps) {
-  const { isLoaded, loadError } = useJsApiLoader({
-    id: 'google-map-script',
-    googleMapsApiKey: GOOGLE_MAPS_API_KEY,
-    libraries: LIBRARIES,
-  });
-
   return (
-    <GoogleMapsContext.Provider value={{ isLoaded, loadError }}>
+    <GoogleMapsContext.Provider value={{ isLoaded: true, loadError: undefined }}>
       {children}
     </GoogleMapsContext.Provider>
   );

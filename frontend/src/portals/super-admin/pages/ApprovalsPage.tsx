@@ -59,8 +59,8 @@ export function ApprovalsPage() {
       header: 'Capacity',
       cell: (f) => (
         <div className="text-sm">
-          <div>{f.slots} Slots</div>
-          <div className="text-xs text-slate-500">{f.floors} Floors</div>
+          <div>{Array.isArray(f.slots) ? f.slots.length : f.slots} Slots</div>
+          <div className="text-xs text-slate-500">{Array.isArray(f.floors) ? f.floors.length : f.floors} Floors</div>
         </div>
       )
     },

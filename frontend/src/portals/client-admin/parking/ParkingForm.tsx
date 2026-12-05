@@ -29,7 +29,7 @@ const parkingSchema = z.object({
   workingHoursOpen: z.string().min(1),
   workingHoursClose: z.string().min(1),
   manager: z.string().min(3, 'Manager name is required'),
-  imageUrl: z.string().min(1, 'Add an image URL or upload a local image'),
+  imageUrl: z.string().optional().default(''),
   features: z.string().optional(),
   is24_7: z.boolean().default(false),
   floors: z.coerce.number().int().min(1, 'Minimum 1 floor'),
@@ -82,7 +82,7 @@ const ParkingForm = ({ initialData, onSubmit, onCancel, isSubmitting }: ParkingF
     workingHoursOpen: initialData?.workingHoursOpen ?? '06:00',
     workingHoursClose: initialData?.workingHoursClose ?? '23:00',
     manager: initialData?.manager ?? '',
-    imageUrl: initialData?.imageUrl ?? 'https://images.unsplash.com/photo-1506521781263-d8422e82f27a?auto=format&fit=crop&w=900&q=80',
+    imageUrl: (initialData?.imageUrl && !initialData.imageUrl.includes('images.unsplash.com')) ? initialData.imageUrl : '',
     features: initialData?.features.join(', ') ?? 'CCTV, ANPR cameras, Security patrol',
     is24_7: false,
     floors: 1,
@@ -116,11 +116,9 @@ const ParkingForm = ({ initialData, onSubmit, onCancel, isSubmitting }: ParkingF
     setValue('address', address, { shouldValidate: true });
   };
 
-  const handleMapClick = (e: google.maps.MapMouseEvent) => {
-    if (e.latLng) {
-      setValue('latitude', e.latLng.lat(), { shouldValidate: true });
-      setValue('longitude', e.latLng.lng(), { shouldValidate: true });
-    }
+  const handleMapClick = (coords: { lat: number; lng: number }) => {
+    setValue('latitude', coords.lat, { shouldValidate: true });
+    setValue('longitude', coords.lng, { shouldValidate: true });
   };
 
   return (
@@ -130,7 +128,7 @@ const ParkingForm = ({ initialData, onSubmit, onCancel, isSubmitting }: ParkingF
           <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-950">
             <div className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
               <MapPin className="h-4 w-4 text-brand-600" />
-              Google Maps Location
+              Map Location
             </div>
             <div className="mb-3">
               <PlacesSearch onSelect={handlePlaceSelect} placeholder="Search address to drop pin..." className="w-full" />
@@ -188,26 +186,19 @@ const ParkingForm = ({ initialData, onSubmit, onCancel, isSubmitting }: ParkingF
               {errors.address && <p className="mt-1 text-xs font-medium text-rose-600">{errors.address.message}</p>}
             </div>
 
-            <div>
-              <label className={labelClass}>Latitude</label>
-              <input {...register('latitude')} type="number" step="0.0001" className={inputClass} />
-              {errors.latitude && <p className="mt-1 text-xs font-medium text-rose-600">{errors.latitude.message}</p>}
-            </div>
+            <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className={labelClass}>Latitude</label>
+                <input {...register('latitude')} type="number" step="0.0001" className={inputClass} />
+                {errors.latitude && <p className="mt-1 text-xs font-medium text-rose-600">{errors.latitude.message}</p>}
+              </div>
 
-            <div>
-              <label className={labelClass}>Longitude</label>
-              <input {...register('longitude')} type="number" step="0.0001" className={inputClass} />
-              {errors.longitude && <p className="mt-1 text-xs font-medium text-rose-600">{errors.longitude.message}</p>}
+              <div>
+                <label className={labelClass}>Longitude</label>
+                <input {...register('longitude')} type="number" step="0.0001" className={inputClass} />
+                {errors.longitude && <p className="mt-1 text-xs font-medium text-rose-600">{errors.longitude.message}</p>}
+              </div>
             </div>
-          </div>
-          
-          {/* Map Location Picker */}
-          <div className="mt-4 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden h-[300px] relative">
-             <div className="absolute top-0 left-0 w-full h-full flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-900 z-0">
-                <span className="text-sm font-medium text-slate-500 mb-2">Google Maps Picker (Latitude/Longitude)</span>
-                <span className="text-xs text-slate-400">Map automatically integrates with the fields above. Please type the coordinates manually for now if the map isn't rendering.</span>
-             </div>
-             {/* We would render GoogleMap here similar to NewFacility if we added useJsApiLoader, but to avoid complex refactoring with React Hook Form, they can at least see it in NewFacility. */}
           </div>
 
           <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-900/60">
@@ -311,14 +302,21 @@ const ParkingForm = ({ initialData, onSubmit, onCancel, isSubmitting }: ParkingF
 
         <div className="space-y-4">
           <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
-            <img src={imageUrl} alt="" className="h-44 w-full object-cover" />
+            {imageUrl ? (
+              <img src={imageUrl} alt="Facility preview" className="h-44 w-full object-cover" />
+            ) : (
+              <div className="h-44 w-full bg-slate-100 dark:bg-slate-900 flex flex-col items-center justify-center text-xs text-slate-400">
+                <ImagePlus className="h-6 w-6 mb-1.5 opacity-60" />
+                No image uploaded yet
+              </div>
+            )}
             <div className="space-y-3 p-4">
-              <label className={labelClass}>Parking Image</label>
-              <input {...register('imageUrl')} className={inputClass} placeholder="https://..." />
+              <label className={labelClass}>Facility Photo (Optional)</label>
+              <input {...register('imageUrl')} className={inputClass} placeholder="Paste real image URL or upload below" />
               {errors.imageUrl && <p className="text-xs font-medium text-rose-600">{errors.imageUrl.message}</p>}
               <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 px-3 py-3 text-sm font-semibold text-slate-600 transition hover:border-brand-400 hover:bg-brand-50 hover:text-brand-700 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-brand-500/10">
                 <ImagePlus className="h-4 w-4" />
-                Upload mock image
+                Upload facility image
                 <input
                   type="file"
                   accept="image/*"
@@ -327,7 +325,13 @@ const ParkingForm = ({ initialData, onSubmit, onCancel, isSubmitting }: ParkingF
                     const file = event.target.files?.[0];
                     if (!file) return;
                     setUploadedName(file.name);
-                    setValue('imageUrl', URL.createObjectURL(file), { shouldValidate: true });
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      if (typeof reader.result === 'string') {
+                        setValue('imageUrl', reader.result, { shouldValidate: true });
+                      }
+                    };
+                    reader.readAsDataURL(file);
                   }}
                 />
               </label>

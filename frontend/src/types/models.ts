@@ -147,6 +147,7 @@ export type BookingStatus =
   | 'PENDING_PAYMENT'
   | 'CONFIRMED'
   | 'ACTIVE'
+  | 'OVERSTAYING'
   | 'COMPLETED'
   | 'CANCELLED';
 
@@ -169,8 +170,17 @@ export interface Booking {
   status: BookingStatus;
   qrCodeToken?: string;
   gateOtp?: string;
+  exitOtp?: string;
   isActive: boolean;          // Computed by backend
   paymentExpiresAt?: string;  // For PENDING_PAYMENT TTL countdown
+  checkInTime?: string;
+  checkOutTime?: string;
+  overstayMinutes?: number;
+  overstayFee?: number;
+  overstayPaidAmount?: number;
+  overstayDueAmount?: number;
+  paymentDue?: boolean;
+  cancellationReason?: string;
   createdAt: string;
   ownerName?: string;
   ownerPhone?: string;
@@ -189,6 +199,7 @@ export interface BookingCreatePayload {
   vehicle_id: string;
   start_time: string;   // ISO 8601 UTC
   end_time: string;     // ISO 8601 UTC
+  coupon_code?: string;
 }
 
 export interface SlotWithAvailability extends ParkingSlot {
