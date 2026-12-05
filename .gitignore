@@ -45,11 +45,8 @@ temp_*.txt
 "Landing Page Video.mp4"
 "get Started audio.mp3"
 
-# Docker (Not used for local development)
-docker-compose*.yml
-Dockerfile
-**/Dockerfile
-*.dockerfile
+# Local Compose overrides
+docker-compose.override.yml
 
 # Sensitive files
 credentials.txt
