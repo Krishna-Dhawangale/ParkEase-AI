@@ -41,6 +41,7 @@ interface Booking {
   checkOut: string;
   duration: string;
   amount: string;
+  amountValue: number;
   paymentMethod: string;
   status: BookingStatus;
   source: 'App' | 'Walk-in' | 'Web' | 'Partner';
@@ -51,6 +52,7 @@ interface Booking {
 const mockBookings: Booking[] = [];
 
 const mapBackendStatus = (status: string, is_active: boolean): BookingStatus => {
+  if (status === 'OVERSTAYING') return 'Overstay';
   if (status === 'ACTIVE' || status === 'CONFIRMED' || is_active) return 'Active';
   if (status === 'COMPLETED') return 'Completed';
   if (status === 'CANCELLED') return 'Cancelled';
@@ -99,6 +101,7 @@ const BookingList = () => {
             checkOut: checkOutDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
             duration: durationStr,
             amount: `₹${b.total_amount || 0}`,
+            amountValue: Number(b.total_amount || 0),
             paymentMethod: 'App',
             status: mapBackendStatus(b.status, b.is_active),
             source: 'App',
@@ -115,6 +118,8 @@ const BookingList = () => {
 
   useEffect(() => {
     fetchBookings();
+    const timer = window.setInterval(fetchBookings, 10000);
+    return () => window.clearInterval(timer);
   }, [fetchBookings]);
 
   useEffect(() => {
@@ -143,12 +148,17 @@ const BookingList = () => {
   const totalPages = Math.ceil(filtered.length / perPage);
   const paginated = filtered.slice((page - 1) * perPage, page * perPage);
 
-  const counts = useMemo(() => ({
-    total: bookings.length,
-    active: bookings.filter((b) => b.status === 'Active').length,
-    completed: bookings.filter((b) => b.status === 'Completed').length,
-    revenue: '₹0',
-  }), [bookings]);
+  const counts = useMemo(() => {
+    const rev = bookings
+      .filter((b) => b.status === 'Active' || b.status === 'Completed' || b.status === 'Overstay')
+      .reduce((acc, b) => acc + (b.amountValue || 0), 0);
+    return {
+      total: bookings.length,
+      active: bookings.filter((b) => b.status === 'Active').length,
+      completed: bookings.filter((b) => b.status === 'Completed').length,
+      revenue: `₹${Math.round(rev).toLocaleString('en-IN')}`,
+    };
+  }, [bookings]);
 
   return (
     <div className="min-h-screen space-y-6 pb-12">
@@ -171,7 +181,12 @@ const BookingList = () => {
             <AlertCircle className="h-4 w-4" />
             Resolve Conflicts
           </button>
-          <button className="flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-500 transition-all hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+          <button
+            type="button"
+            onClick={fetchBookings}
+            title="Refresh bookings"
+            className="flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-500 transition-all hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
+          >
             <RefreshCw className="h-4 w-4" />
           </button>
           <button className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition-all hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 sm:flex">

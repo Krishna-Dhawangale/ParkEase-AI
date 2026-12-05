@@ -182,43 +182,55 @@ const Dashboard = () => {
         </div>
 
         {/* Core KPI Cards */}
-        <BentoGrid className="grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 max-w-none">
-          <BentoGridItem
-            title="Today's Revenue"
-            header={<div className="text-3xl font-semibold mt-2">₹0</div>}
-            icon={<div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 flex items-center justify-center"><IndianRupee className="w-5 h-5" /></div>}
-            description={<span className="flex items-center gap-1 text-xs text-gray-500"><TrendingUp className="w-3 h-3 text-emerald-500" /> 0% from yesterday</span>}
-            className="md:auto-rows-[12rem]"
-          />
-          <BentoGridItem
-            title="Bookings Today"
-            header={<div className="text-3xl font-semibold mt-2">0</div>}
-            icon={<div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center"><CalendarCheck className="w-5 h-5" /></div>}
-            description={<span className="flex items-center gap-1 text-xs text-gray-500"><Activity className="w-3 h-3 text-gray-400" /> 0 active right now</span>}
-            className="md:auto-rows-[12rem]"
-          />
-          <BentoGridItem
-            title="Vehicles Inside"
-            header={<div className="text-3xl font-semibold mt-2">0</div>}
-            icon={<div className="w-10 h-10 rounded-lg bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 flex items-center justify-center"><Car className="w-5 h-5" /></div>}
-            description={<span className="text-xs text-gray-500">0 entries / 0 exits</span>}
-            className="md:auto-rows-[12rem]"
-          />
-          <BentoGridItem
-            title="Available Spaces"
-            header={
-              <div>
-                <div className="text-3xl font-semibold mt-2">0 <span className="text-base font-normal text-gray-500">/ 0</span></div>
-                <div className="w-full h-1.5 bg-gray-100 dark:bg-gray-800 rounded-full mt-3 overflow-hidden">
-                  <div className="h-full bg-indigo-500 rounded-full" style={{ width: '0%' }}></div>
-                </div>
-              </div>
-            }
-            icon={<div className="w-10 h-10 rounded-lg bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center"><Map className="w-5 h-5" /></div>}
-            description=""
-            className="md:auto-rows-[12rem]"
-          />
-        </BentoGrid>
+        {(() => {
+          const getKpi = (id: string) => kpis.find((k) => k.id === id);
+          const revVal = getKpi('today-revenue')?.value || '₹0';
+          const bkVal = getKpi('total-bookings')?.value || '0';
+          const activeCount = getKpi('total-bookings')?.change ?? 0;
+          const insideVal = getKpi('occupied')?.value || '0';
+          const availNum = Number(getKpi('available')?.value || 0);
+          const totalCap = Number(getKpi('available')?.change || 0);
+          const occPct = totalCap > 0 ? Math.min(100, Math.round(((totalCap - availNum) / totalCap) * 100)) : 0;
+          return (
+            <BentoGrid className="grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 max-w-none">
+              <BentoGridItem
+                title="Today's Revenue"
+                header={<div className="text-3xl font-semibold mt-2">{revVal}</div>}
+                icon={<div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 flex items-center justify-center"><IndianRupee className="w-5 h-5" /></div>}
+                description={<span className="flex items-center gap-1 text-xs text-gray-500"><TrendingUp className="w-3 h-3 text-emerald-500" /> Live from confirmed bookings</span>}
+                className="md:auto-rows-[12rem]"
+              />
+              <BentoGridItem
+                title="Bookings Today"
+                header={<div className="text-3xl font-semibold mt-2">{bkVal}</div>}
+                icon={<div className="w-10 h-10 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center"><CalendarCheck className="w-5 h-5" /></div>}
+                description={<span className="flex items-center gap-1 text-xs text-gray-500"><Activity className="w-3 h-3 text-gray-400" /> {activeCount} active right now</span>}
+                className="md:auto-rows-[12rem]"
+              />
+              <BentoGridItem
+                title="Vehicles Inside"
+                header={<div className="text-3xl font-semibold mt-2">{insideVal}</div>}
+                icon={<div className="w-10 h-10 rounded-lg bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 flex items-center justify-center"><Car className="w-5 h-5" /></div>}
+                description={<span className="text-xs text-gray-500">{activeCount} active reservations</span>}
+                className="md:auto-rows-[12rem]"
+              />
+              <BentoGridItem
+                title="Available Spaces"
+                header={
+                  <div>
+                    <div className="text-3xl font-semibold mt-2">{availNum} <span className="text-base font-normal text-gray-500">/ {totalCap}</span></div>
+                    <div className="w-full h-1.5 bg-gray-100 dark:bg-gray-800 rounded-full mt-3 overflow-hidden">
+                      <div className="h-full bg-indigo-500 rounded-full" style={{ width: `${occPct}%` }}></div>
+                    </div>
+                  </div>
+                }
+                icon={<div className="w-10 h-10 rounded-lg bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center"><Map className="w-5 h-5" /></div>}
+                description=""
+                className="md:auto-rows-[12rem]"
+              />
+            </BentoGrid>
+          );
+        })()}
 
         {/* Quick Actions */}
         <div className="card border border-gray-200 dark:border-gray-800 p-1 rounded-lg bg-white dark:bg-[#09090b]">
@@ -334,17 +346,17 @@ const Dashboard = () => {
                     </thead>
                     <tbody className="divide-y divide-gray-100 dark:divide-gray-800/60">
                       {bookings.slice(0, 5).map((b, i) => (
-                        <tr key={i} className="hover:bg-gray-50 dark:hover:bg-gray-800/40">
+                        <tr key={b.id || i} className="hover:bg-gray-50 dark:hover:bg-gray-800/40">
                           <td className="px-5 py-3 text-gray-500 text-xs">{b.time}</td>
                           <td className="px-5 py-3">
                             <div className="flex items-center gap-2">
-                              {i % 2 === 0 ? <ArrowUpRight className="w-4 h-4 text-emerald-500" /> : <ArrowDownRight className="w-4 h-4 text-blue-500" />}
-                              <span className="text-gray-900 dark:text-gray-100">{i % 2 === 0 ? 'Entry' : 'Exit'}</span>
+                              {b.status === 'Active' ? <ArrowUpRight className="w-4 h-4 text-emerald-500" /> : <ArrowDownRight className="w-4 h-4 text-blue-500" />}
+                              <span className="text-gray-900 dark:text-gray-100">{b.slot !== 'TBD' ? `Slot ${b.slot}` : b.user}</span>
                             </div>
                           </td>
                           <td className="px-5 py-3 font-mono text-xs">{b.vehicle}</td>
                           <td className="px-5 py-3">
-                            <span className="px-2 py-1 bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400 rounded text-xs font-medium border border-emerald-200 dark:border-emerald-800">Valid</span>
+                            <span className="px-2 py-1 bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400 rounded text-xs font-medium border border-emerald-200 dark:border-emerald-800">{b.status}</span>
                           </td>
                         </tr>
                       ))}

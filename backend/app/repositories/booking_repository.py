@@ -165,7 +165,7 @@ class BookingRepository:
                 selectinload(Booking.vehicle),
                 selectinload(Booking.user),
             )
-            .order_by(Booking.start_time.desc())
+            .order_by(Booking.created_at.desc(), Booking.start_time.desc())
         )
         result = await self.db.execute(stmt)
         return list(result.scalars().all())
@@ -188,7 +188,7 @@ class BookingRepository:
                 selectinload(Booking.vehicle),
                 selectinload(Booking.user),
             )
-            .order_by(Booking.start_time.desc())
+            .order_by(Booking.created_at.desc(), Booking.start_time.desc())
         )
         result = await self.db.execute(stmt)
         return list(result.scalars().all())

@@ -2,11 +2,15 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+pytest.ini
 tests/
+results/
+scripts/
 *.db
 *.sqlite
 *.sqlite3
 *.log
 .env
 .env.*
+.git/
 artifacts/
