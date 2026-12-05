@@ -36,4 +36,13 @@ class ConnectionManager:
         for dead in dead_sockets:
             self.disconnect(dead, facility_id)
 
+    async def close_all(self, code: int = 1001, reason: str = "Server shutting down"):
+        for ws in list(self.active_connections):
+            try:
+                await ws.close(code=code, reason=reason)
+            except Exception:
+                pass
+        self.active_connections.clear()
+        self.facility_channels.clear()
+
 manager = ConnectionManager()

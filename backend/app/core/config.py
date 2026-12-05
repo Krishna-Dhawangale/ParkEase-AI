@@ -1,5 +1,6 @@
-from pydantic_settings import BaseSettings
-from typing import List, Optional
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import field_validator
+from typing import List, Optional, Union
 import os
 from dotenv import load_dotenv
 
@@ -37,23 +38,30 @@ class Settings(BaseSettings):
     FIREBASE_API_KEY: Optional[str] = os.getenv("VITE_FIREBASE_API_KEY", "")
 
     # CORS Origins & Host Hardening
-    CORS_ORIGINS: List[str] = [
-        o.strip()
-        for o in os.getenv(
-            "CORS_ORIGINS",
-            "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000",
-        ).split(",")
-        if o.strip()
+    CORS_ORIGINS: Union[List[str], str] = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
     ]
-    ALLOWED_HOSTS: List[str] = [
-        h.strip()
-        for h in os.getenv(
-            "ALLOWED_HOSTS",
-            "localhost,127.0.0.1,10.33.81.64,testserver",
-        ).split(",")
-        if h.strip()
+    ALLOWED_HOSTS: Union[List[str], str] = [
+        "localhost",
+        "127.0.0.1",
+        "10.33.81.64",
+        "testserver",
     ]
     MAX_REQUEST_BODY_BYTES: int = int(os.getenv("MAX_REQUEST_BODY_BYTES", str(4 * 1024 * 1024)))
+
+    @field_validator("CORS_ORIGINS", "ALLOWED_HOSTS", mode="before")
+    @classmethod
+    def _parse_csv_or_list(cls, v):
+        if isinstance(v, str):
+            raw = v.strip()
+            if raw.startswith("["):
+                import json
+                return json.loads(raw)
+            return [item.strip() for item in raw.split(",") if item.strip()]
+        return v
 
     # Payments & Webhooks
     RAZORPAY_WEBHOOK_SECRET: Optional[str] = os.getenv("RAZORPAY_WEBHOOK_SECRET", None)
@@ -92,13 +100,12 @@ class Settings(BaseSettings):
     VISION_FRAME_FPS: float = float(os.getenv("VISION_FRAME_FPS", "3.0"))
     VISION_THUMBNAIL_DIR: str = os.getenv("VISION_THUMBNAIL_DIR", "artifacts/vision_thumbnails")
 
-    class Config:
-        case_sensitive = True
+    model_config = SettingsConfigDict(case_sensitive=True, extra="ignore")
 
 settings = Settings()
 
-if (
-    settings.ENV not in ("development", "dev", "test", "local")
-    and settings.SECRET_KEY == "parkease_super_secret_jwt_key_2026_change_in_prod"
-):
-    raise RuntimeError("SECRET_KEY must be set explicitly in non-development environments")
+if settings.ENV.lower() not in ("development", "dev", "test", "local"):
+    if settings.SECRET_KEY == "parkease_super_secret_jwt_key_2026_change_in_prod":
+        raise RuntimeError("SECRET_KEY must be set explicitly in non-development environments")
+    if "*" in settings.CORS_ORIGINS:
+        raise RuntimeError("Wildcard CORS origin ('*') is forbidden in non-development environments")

@@ -18,6 +18,7 @@ from app.ml.overstay_forecaster import retrain_from_real_bookings
 from app.models.user import User
 from app.repositories.booking_repository import BookingRepository
 from app.services.vision_twin_provider import cleanup_old_thumbnails, vision_twin_provider
+from app.services.websocket_manager import manager
 
 logging.basicConfig(
     level=logging.INFO,
@@ -50,13 +51,17 @@ async def _ttl_cleanup_loop(interval_seconds: int) -> None:
             logger.warning(f"Periodic TTL cleanup error: {exc}")
 
 
+is_prod = settings.ENV.lower() in ("production", "prod")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: ensure tables exist (Alembic manages schema migrations)
-    logger.info("Initializing PostgreSQL database tables...")
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    logger.info("Database tables initialized successfully.")
+    # Startup: in dev/test keep create_all convenience; in production Alembic owns DDL migrations.
+    if not is_prod:
+        logger.info("Initializing database tables (non-production mode)...")
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        logger.info("Database tables initialized successfully.")
 
     # Startup cleanup: expire stale PENDING_PAYMENT holds and auto-complete past bookings
     try:
@@ -80,6 +85,7 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         await vision_twin_provider.stop_all()
+        await manager.close_all()
         cleanup_task.cancel()
         try:
             await cleanup_task
@@ -88,8 +94,6 @@ async def lifespan(app: FastAPI):
         logger.info("Shutting down database engine...")
         await engine.dispose()
 
-
-is_prod = settings.ENV.lower() in ("production", "prod")
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
